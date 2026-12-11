@@ -1,0 +1,15 @@
+{
+  "name": "jpocket",
+  "description": "JPocket: a personal pocket of agent skills, shared by Claude Code and Codex.",
+  "owner": {
+    "name": "jiejiejlj",
+    "url": "https://github.com/jiejiejlj"
+  },
+  "plugins": [
+    {
+      "name": "jpocket",
+      "source": "./",
+      "description": "JPocket: a personal pocket of agent skills, shared by Claude Code and Codex."
+    }
+  ]
+}
