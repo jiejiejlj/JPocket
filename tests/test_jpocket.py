@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import io
 import json
+import os
 import shutil
 import sys
 import tempfile
@@ -303,6 +304,85 @@ class MainNewBumpTest(TempDirTestCase):
         self.assertEqual(run_main(["bump", "9.9.9"], root=self.tmp), 0)
         self.assertEqual(json.loads((self.tmp / "plugin.json").read_text(encoding="utf-8"))["version"], "9.9.9")
         self.assertEqual(run_main(["bump", "bad"], root=self.tmp), 1)
+
+
+class LinkTest(TempDirTestCase):
+    def setUp(self) -> None:
+        super().setUp()
+        self.root = self.tmp / "repo"
+        self.root.mkdir()
+        make_repo(self.root, {"foo": skill_md("foo"), "bar": skill_md("bar")})
+        self.t1 = self.tmp / "home" / ".claude" / "skills"
+        self.t2 = self.tmp / "home" / ".agents" / "skills"
+
+    def test_link_creates_symlinks_in_every_target(self):
+        report = jpocket.link(self.root, [self.t1, self.t2])
+        self.assertEqual(
+            sorted(report),
+            sorted([("linked", self.t1 / "bar"), ("linked", self.t1 / "foo"),
+                    ("linked", self.t2 / "bar"), ("linked", self.t2 / "foo")]),
+        )
+        for target in (self.t1, self.t2):
+            for name in ("foo", "bar"):
+                dest = target / name
+                self.assertTrue(dest.is_symlink(), dest)
+                self.assertEqual(dest.resolve(), (self.root / "skills" / name).resolve())
+
+    def test_link_is_idempotent(self):
+        jpocket.link(self.root, [self.t1, self.t2])
+        report = jpocket.link(self.root, [self.t1, self.t2])
+        self.assertEqual({status for status, _ in report}, {"unchanged"})
+        self.assertEqual(len(report), 4)
+
+    def test_link_skips_real_directory(self):
+        real = self.t1 / "foo"
+        real.mkdir(parents=True)
+        (real / "keep.txt").write_text("mine", encoding="utf-8")
+        report = dict((path, status) for status, path in jpocket.link(self.root, [self.t1]))
+        self.assertEqual(report[self.t1 / "foo"], "conflict")
+        self.assertEqual(report[self.t1 / "bar"], "linked")
+        self.assertFalse(real.is_symlink())
+        self.assertEqual((real / "keep.txt").read_text(encoding="utf-8"), "mine")
+
+    def test_link_skips_foreign_symlink(self):
+        elsewhere = self.tmp / "elsewhere"
+        elsewhere.mkdir()
+        self.t1.mkdir(parents=True)
+        os.symlink(elsewhere, self.t1 / "foo")
+        report = dict((path, status) for status, path in jpocket.link(self.root, [self.t1]))
+        self.assertEqual(report[self.t1 / "foo"], "conflict")
+        self.assertEqual(os.readlink(self.t1 / "foo"), str(elsewhere))
+
+    def test_unlink_removes_dangling_repo_links_only(self):
+        self.t1.mkdir(parents=True)
+        elsewhere = self.tmp / "elsewhere"
+        elsewhere.mkdir()
+        repo_link = self.t1 / "foo"
+        dangling = self.t1 / "gone"
+        foreign = self.t1 / "other"
+        real = self.t1 / "real"
+        os.symlink(self.root / "skills" / "foo", repo_link)  # unresolved path (/var vs /private/var on macOS)
+        os.symlink(self.root / "skills" / "gone", dangling)
+        os.symlink(elsewhere, foreign)
+        real.mkdir()
+        removed = jpocket.unlink(self.root, [self.t1, self.t2])  # t2 does not exist
+        self.assertEqual(sorted(removed), sorted([repo_link, dangling]))
+        self.assertEqual(sorted(p.name for p in self.t1.iterdir()), ["other", "real"])
+        self.assertTrue(foreign.is_symlink())
+
+    def test_unlink_removes_relative_repo_links(self):
+        self.t1.mkdir(parents=True)
+        rel_link = self.t1 / "foo"
+        os.symlink(os.path.relpath(self.root / "skills" / "foo", self.t1), rel_link)
+        self.assertEqual(jpocket.unlink(self.root, [self.t1]), [rel_link])
+
+    def test_main_link_uses_given_targets(self):
+        self.assertEqual(run_main(["link"], root=self.root, targets=[self.t1]), 0)
+        self.assertTrue((self.t1 / "foo").is_symlink())
+        self.assertEqual(run_main(["unlink"], root=self.root, targets=[self.t1]), 0)
+        self.assertEqual(list(self.t1.iterdir()), [])
+        (self.t1 / "foo").mkdir()
+        self.assertEqual(run_main(["link"], root=self.root, targets=[self.t1]), 1)
 
 
 if __name__ == "__main__":

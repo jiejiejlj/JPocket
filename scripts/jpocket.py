@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -214,6 +215,58 @@ def bump(root: Path, version: str) -> None:
         path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
+# --- link / unlink -----------------------------------------------------------
+
+DEFAULT_TARGETS = [Path.home() / ".claude" / "skills", Path.home() / ".agents" / "skills"]
+
+
+def _link_destination(link_path: Path) -> Path:
+    """Where a symlink points, made absolute and normalized, without requiring it to exist."""
+    target = Path(os.readlink(link_path))
+    if not target.is_absolute():
+        target = link_path.parent / target
+    return Path(os.path.normpath(target))
+
+
+def _skills_bases(root: Path) -> set[Path]:
+    # Both spellings: on macOS /var/... and its resolved /private/var/... name the same folder.
+    return {Path(os.path.abspath(root)) / "skills", root.resolve() / "skills"}
+
+
+def link(root: Path, targets: list[Path]) -> list[tuple[str, Path]]:
+    """Symlink every skill folder into each target; never replace an existing entry."""
+    report: list[tuple[str, Path]] = []
+    for target in targets:
+        target.mkdir(parents=True, exist_ok=True)
+        for skill in skill_dirs(root):
+            dest = target / skill.name
+            source = skill.resolve()
+            if dest.is_symlink():
+                pointed = _link_destination(dest)
+                same = pointed in (source, Path(os.path.abspath(skill)))
+                report.append(("unchanged" if same else "conflict", dest))
+            elif dest.exists():
+                report.append(("conflict", dest))
+            else:
+                os.symlink(source, dest, target_is_directory=True)
+                report.append(("linked", dest))
+    return report
+
+
+def unlink(root: Path, targets: list[Path]) -> list[Path]:
+    """Remove symlinks in the targets that point into root/skills, including dangling ones."""
+    bases = _skills_bases(root)
+    removed: list[Path] = []
+    for target in targets:
+        if not target.is_dir():
+            continue
+        for entry in sorted(target.iterdir()):
+            if entry.is_symlink() and any(_link_destination(entry).is_relative_to(b) for b in bases):
+                entry.unlink()
+                removed.append(entry)
+    return removed
+
+
 # --- command line ------------------------------------------------------------
 
 def _cmd_validate(root: Path, use_claude: bool) -> int:
@@ -244,7 +297,27 @@ def main(argv: list[str] | None = None, root: Path = REPO_ROOT, targets: list[Pa
     p_new.add_argument("name")
     p_bump = sub.add_parser("bump", help="set the plugin version in every manifest")
     p_bump.add_argument("version")
+    sub.add_parser("link", help="symlink every skill into ~/.claude/skills and ~/.agents/skills")
+    sub.add_parser("unlink", help="remove symlinks that point into this repo's skills/")
     args = parser.parse_args(argv)
+    targets = DEFAULT_TARGETS if targets is None else targets
+
+    if args.command == "link":
+        report = link(root, targets)
+        for status, path in report:
+            print(f"{status:<9} {path}")
+        if any(status == "conflict" for status, _ in report):
+            print("error: some entries already exist; remove or rename the existing entry, then re-run",
+                  file=sys.stderr)
+            return 1
+        return 0
+    if args.command == "unlink":
+        removed = unlink(root, targets)
+        for path in removed:
+            print(f"removed   {path}")
+        if not removed:
+            print("nothing to remove")
+        return 0
 
     try:
         if args.command == "validate":
