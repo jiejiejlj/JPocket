@@ -1,0 +1,214 @@
+#!/usr/bin/env python3
+"""JPocket repo helper: validate skills and plugin manifests.
+
+Standard library only; runs on Python 3.9+.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+
+NAME_RE = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
+MAX_NAME = 64
+MAX_DESC = 1024
+SEMVER_RE = re.compile(r"^\d+\.\d+\.\d+$")
+
+VERSION_FILES = (".claude-plugin/plugin.json", "plugin.json")
+MANIFEST_FILES = VERSION_FILES + (".claude-plugin/marketplace.json", ".agents/plugins/marketplace.json")
+MARKETPLACE_FILES = MANIFEST_FILES[len(VERSION_FILES):]
+
+_KEY_RE = re.compile(r"^([A-Za-z0-9_-]+):(.*)$")
+_BLOCK_INDICATORS = (">", ">-", "|", "|-")
+
+
+# --- SKILL.md frontmatter ----------------------------------------------------
+
+def parse_frontmatter(text: str) -> dict[str, str]:
+    """Return the top-level `key: value` pairs of a SKILL.md frontmatter block.
+
+    Supports plain, single/double-quoted and block (`>`, `|`) scalars; ignores
+    nested structures. Raises ValueError when there is no closed frontmatter.
+    """
+    lines = text.replace("\r\n", "\n").split("\n")
+    if lines[0].rstrip() != "---":
+        raise ValueError("missing frontmatter: the file must start with a '---' line")
+    end = next((i for i in range(1, len(lines)) if lines[i].rstrip() == "---"), None)
+    if end is None:
+        raise ValueError("unclosed frontmatter: no closing '---' line")
+
+    body = lines[1:end]
+    result: dict[str, str] = {}
+    i = 0
+    while i < len(body):
+        match = _KEY_RE.match(body[i])
+        i += 1
+        if not match:
+            continue  # indented, list, comment or blank line
+        key, value = match.group(1), match.group(2).strip()
+        if value in _BLOCK_INDICATORS:
+            block: list[str] = []
+            while i < len(body) and (body[i][:1] in (" ", "\t") or not body[i].strip()):
+                block.append(body[i].strip())
+                i += 1
+            if value.startswith(">"):
+                result[key] = " ".join(part for part in block if part).strip()
+            else:
+                result[key] = "\n".join(block).strip()
+            continue
+        if len(value) >= 2 and value[0] == value[-1] and value[0] in "'\"":
+            value = value[1:-1]
+        elif ": " in value or value.endswith(":"):
+            # Invalid YAML; Claude Code would load the skill with every field empty.
+            raise ValueError(f"the value of '{key}' contains ': ', so wrap it in quotes")
+        result[key] = value
+    return result
+
+
+def skill_dirs(root: Path) -> list[Path]:
+    """Folders under root/skills, skipping hidden entries and plain files."""
+    skills = root / "skills"
+    if not skills.is_dir():
+        return []
+    return sorted(p for p in skills.iterdir() if p.is_dir() and not p.name.startswith("."))
+
+
+def check_skill(skill_dir: Path) -> list[str]:
+    label = f"skills/{skill_dir.name}"
+    skill_md = skill_dir / "SKILL.md"
+    if not skill_md.is_file():
+        return [f"{label}: missing SKILL.md"]
+    try:
+        fm = parse_frontmatter(skill_md.read_text(encoding="utf-8"))
+    except ValueError as exc:
+        return [f"{label}/SKILL.md: {exc}"]
+
+    errors: list[str] = []
+    name = fm.get("name", "")
+    if not name:
+        errors.append(f"{label}/SKILL.md: missing name")
+    else:
+        if name != skill_dir.name:
+            errors.append(f"{label}/SKILL.md: name '{name}' does not match folder '{skill_dir.name}'")
+        if not NAME_RE.match(name) or len(name) > MAX_NAME:
+            errors.append(
+                f"{label}/SKILL.md: name '{name}' must be lowercase letters, digits and single "
+                f"hyphens, at most {MAX_NAME} characters"
+            )
+
+    description = fm.get("description", "").strip()
+    if not description:
+        errors.append(f"{label}/SKILL.md: missing description")
+    elif description.startswith("TODO"):
+        errors.append(f"{label}/SKILL.md: description still has the template TODO text")
+    elif len(description) > MAX_DESC:
+        errors.append(
+            f"{label}/SKILL.md: description is {len(description)} characters (max {MAX_DESC})"
+        )
+    return errors
+
+
+# --- plugin manifests --------------------------------------------------------
+
+def _load_manifests(root: Path) -> tuple[dict[str, dict], list[str]]:
+    loaded: dict[str, dict] = {}
+    errors: list[str] = []
+    for rel in MANIFEST_FILES:
+        path = root / rel
+        if not path.is_file():
+            errors.append(f"{rel}: missing")
+            continue
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except ValueError as exc:
+            errors.append(f"{rel}: invalid JSON ({exc})")
+            continue
+        if not isinstance(data, dict):
+            errors.append(f"{rel}: top level must be a JSON object")
+            continue
+        loaded[rel] = data
+    return loaded, errors
+
+
+def check_manifests(root: Path) -> list[str]:
+    loaded, errors = _load_manifests(root)
+
+    names: list[tuple[str, object]] = []
+    for rel in VERSION_FILES:
+        if rel in loaded:
+            names.append((rel, loaded[rel].get("name")))
+    for rel in MARKETPLACE_FILES:
+        if rel not in loaded:
+            continue
+        plugins = loaded[rel].get("plugins")
+        if not isinstance(plugins, list) or not plugins:
+            errors.append(f"{rel}: 'plugins' must be a non-empty list")
+            continue
+        names.extend((rel, entry.get("name") if isinstance(entry, dict) else None) for entry in plugins)
+    if names:
+        base_rel, base_name = names[0]
+        for rel, name in names[1:]:
+            if name != base_name:
+                errors.append(f"{rel}: plugin name {name!r} does not match {base_name!r} in {base_rel}")
+
+    versions = [(rel, loaded[rel].get("version")) for rel in VERSION_FILES if rel in loaded]
+    bad = [(rel, v) for rel, v in versions if not isinstance(v, str) or not SEMVER_RE.match(v)]
+    for rel, v in bad:
+        errors.append(f"{rel}: version {v!r} must look like 1.2.3")
+    if not bad and len({v for _, v in versions}) > 1:
+        listed = ", ".join(f"{rel} has {v}" for rel, v in versions)
+        errors.append(f"versions differ: {listed} (use `jpocket.py bump`)")
+    return errors
+
+
+def validate(root: Path) -> list[str]:
+    dirs = skill_dirs(root)
+    errors: list[str] = [] if dirs else ["no skills found in skills/"]
+    for d in dirs:
+        errors.extend(check_skill(d))
+    errors.extend(check_manifests(root))
+    return errors
+
+
+# --- command line ------------------------------------------------------------
+
+def _cmd_validate(root: Path, use_claude: bool) -> int:
+    errors = validate(root)
+    for error in errors:
+        print(f"error: {error}", file=sys.stderr)
+    if errors:
+        return 1
+    if use_claude and shutil.which("claude"):
+        proc = subprocess.run(
+            ["claude", "plugin", "validate", str(root)], capture_output=True, text=True
+        )
+        if proc.returncode != 0:
+            sys.stderr.write(proc.stdout + proc.stderr)
+            print("error: `claude plugin validate` failed", file=sys.stderr)
+            return 1
+    version = json.loads((root / VERSION_FILES[0]).read_text(encoding="utf-8"))["version"]
+    print(f"ok: {len(skill_dirs(root))} skills, manifests consistent (version {version})")
+    return 0
+
+
+def main(argv: list[str] | None = None, root: Path = REPO_ROOT, targets: list[Path] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="jpocket.py", description="Manage the JPocket skills repo.")
+    sub = parser.add_subparsers(dest="command", required=True)
+    p_validate = sub.add_parser("validate", help="check every skill and the plugin manifests")
+    p_validate.add_argument("--no-claude", action="store_true", help="skip `claude plugin validate`")
+    args = parser.parse_args(argv)
+
+    if args.command == "validate":
+        return _cmd_validate(root, use_claude=not args.no_claude)
+    parser.error(f"unknown command {args.command}")
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())
