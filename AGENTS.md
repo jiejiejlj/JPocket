@@ -7,7 +7,7 @@ JPocket 是一个 agent skill 合集，同时是 Claude Code 插件、Codex 插�
 - `skills/<名字>/SKILL.md`：**唯一的内容来源**。不要把 skill 复制到别处。
 - `.claude-plugin/plugin.json`、`plugin.json`：插件清单，各写一份版本号。
 - `.claude-plugin/marketplace.json`、`.agents/plugins/marketplace.json`：插件目录，不写版本号。
-- `templates/SKILL.md`：新建 skill 的模板，不会被加载。
+- `templates/SKILL.md.tmpl`：新建 skill 的模板。故意不叫 `SKILL.md`，免得安装工具把它当成 skill。
 - `scripts/jpocket.py`：管理脚本，只用 Python 3.9+ 标准库。
 
 ## 新增或修改 skill 的流程
@@ -27,7 +27,11 @@ JPocket 是一个 agent skill 合集，同时是 Claude Code 插件、Codex 插�
 
 - `name` 必须等于文件夹名，只用小写字母、数字和单个连字符（`^[a-z0-9]+(-[a-z0-9]+)*$`），最多 64 个字符。
 - `description` 不能为空，最多 1024 个字符，不能保留模板里的 `TODO`。
-- frontmatter 的值里如果有 `: `，整个值要用引号包起来。否则 YAML 不合法，Claude Code 会把这个 skill 的字段全部当成空的。
+- frontmatter 的值有下面任何一种情况，就把整个值用双引号包起来（里面的双引号写成 `\"`）：
+  含有 `: ` 或 ` #`；以 `` ` ``、`@`、`[`、`{`、`*`、`&`、`!`、`%`、`|`、`>`、`- ` 等符号开头。
+  单引号里的 `'` 要写成 `''`；引号包起来的值必须写在一行里。
+  原因：有的写法会让 Claude Code 解析失败，把这个 skill 的字段全部当成空的（例如单引号里出现单独的 `'`）；
+  有的写法会被严格的 YAML 解析器拒绝或悄悄截断（例如 ` #` 后面的内容会被当成注释丢掉）。`validate` 会拦下这些写法。
 - `SKILL.md` 控制在 500 行以内。长内容放在同一文件夹的其他文件里，再在正文里引用。
 - 不要手改版本号，用 `bump`，它会同时改两个 `plugin.json`。
 - 改 `scripts/jpocket.py` 时先写测试：`python3 -m unittest discover -s tests -v`。

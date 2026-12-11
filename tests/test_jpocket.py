@@ -95,10 +95,68 @@ class ParseFrontmatterTest(unittest.TestCase):
             jpocket.parse_frontmatter("---\nname: a\n")
 
     def test_parse_frontmatter_unquoted_colon_raises(self):
-        # Invalid YAML: Claude Code would load the skill with no fields at all.
+        # Invalid YAML for strict parsers (PyYAML, likely Codex).
         with self.assertRaises(ValueError) as ctx:
             jpocket.parse_frontmatter("---\nname: a\ndescription: Use when: testing\n---\n")
         self.assertIn("description", str(ctx.exception))
+
+    def fm(self, *lines: str) -> dict[str, str]:
+        return jpocket.parse_frontmatter("\n".join(["---", *lines, "---", ""]))
+
+    def test_single_quoted_lone_apostrophe_raises(self):
+        # Claude Code 2.1.346 loads this skill with empty metadata.
+        with self.assertRaises(ValueError):
+            self.fm("description: 'Use when the user's repo needs work.'")
+
+    def test_single_quoted_doubled_apostrophe_unescapes(self):
+        self.assertEqual(self.fm("description: 'it''s fine'")["description"], "it's fine")
+
+    def test_double_quoted_trailing_text_raises(self):
+        with self.assertRaises(ValueError):
+            self.fm('description: "Hello" world')
+
+    def test_double_quoted_escapes(self):
+        self.assertEqual(self.fm(r'description: "say \"hi\" now"')["description"], 'say "hi" now')
+
+    def test_plain_leading_indicator_raises(self):
+        for value in ["`code` thing", "@user thing", "[x] thing", "*bold* thing", "& more",
+                      "! bang", "% pct", "{a} b", "- item", "| pipe text", "> quote text"]:
+            with self.subTest(value=value):
+                with self.assertRaises(ValueError):
+                    self.fm(f"description: {value}")
+
+    def test_plain_comment_marker_raises(self):
+        # Valid YAML, but everything after ' #' is silently dropped.
+        with self.assertRaises(ValueError):
+            self.fm("description: Fixes issue #12 and more")
+
+    def test_plain_continuation_lines_fold(self):
+        fm = self.fm("description: first part", "  second part", "name: x")
+        self.assertEqual(fm["description"], "first part second part")
+        self.assertEqual(fm["name"], "x")
+
+    def test_plain_continuation_colon_raises(self):
+        with self.assertRaises(ValueError):
+            self.fm("description: Helps write commits. Use when the user asks",
+                    "  for a message, e.g. note: fix bug.")
+
+    def test_value_on_next_line_folds(self):
+        self.assertEqual(self.fm("description:", "  Does a thing.", "  Use when testing.")["description"],
+                         "Does a thing. Use when testing.")
+
+    def test_nested_structures_are_skipped(self):
+        fm = self.fm("metadata:", "  author: x", "  version: '1'",
+                     "allowed-tools:", "  - Read", "  - Bash(git:*)",
+                     "name: a", "description: d")
+        self.assertEqual((fm["name"], fm["description"]), ("a", "d"))
+
+    def test_block_header_variants(self):
+        self.assertEqual(self.fm("description: >+", "  folded text")["description"], "folded text")
+        self.assertEqual(self.fm("description: |2-", "  literal text")["description"], "literal text")
+
+    def test_quoted_value_split_across_lines_raises(self):
+        with self.assertRaises(ValueError):
+            self.fm('description: "starts here', '  ends here"')
 
 
 class CheckSkillTest(TempDirTestCase):
@@ -204,6 +262,16 @@ class ValidateRepoTest(TempDirTestCase):
     def test_repo_itself_validates(self):
         self.assertEqual(jpocket.validate(jpocket.REPO_ROOT), [])
 
+    def test_repo_has_no_skill_md_outside_skills(self):
+        # Installers such as `npx skills add` may scan the whole repo for SKILL.md files;
+        # a stray one (e.g. the template) would be installed as a broken "{{name}}" skill.
+        stray = [
+            p.relative_to(jpocket.REPO_ROOT).as_posix()
+            for p in jpocket.REPO_ROOT.rglob("SKILL.md")
+            if not p.relative_to(jpocket.REPO_ROOT).parts[0] in ("skills", ".git", ".superpowers")
+        ]
+        self.assertEqual(stray, [])
+
     def test_main_validate_exit_codes(self):
         good = self.tmp / "good"
         good.mkdir()
@@ -221,7 +289,7 @@ class NewSkillTest(TempDirTestCase):
         super().setUp()
         make_repo(self.tmp, {})
         (self.tmp / "templates").mkdir()
-        shutil.copy(jpocket.REPO_ROOT / "templates" / "SKILL.md", self.tmp / "templates" / "SKILL.md")
+        shutil.copy(jpocket.REPO_ROOT / jpocket.TEMPLATE, self.tmp / jpocket.TEMPLATE)
 
     def test_new_skill_creates_from_template(self):
         path = jpocket.new_skill(self.tmp, "my-skill")
@@ -297,7 +365,7 @@ class MainNewBumpTest(TempDirTestCase):
     def test_main_new_and_bump(self):
         make_repo(self.tmp, {})
         (self.tmp / "templates").mkdir()
-        shutil.copy(jpocket.REPO_ROOT / "templates" / "SKILL.md", self.tmp / "templates" / "SKILL.md")
+        shutil.copy(jpocket.REPO_ROOT / jpocket.TEMPLATE, self.tmp / jpocket.TEMPLATE)
         self.assertEqual(run_main(["new", "x-y"], root=self.tmp), 0)
         self.assertTrue((self.tmp / "skills" / "x-y" / "SKILL.md").is_file())
         self.assertEqual(run_main(["new", "x-y"], root=self.tmp), 1)

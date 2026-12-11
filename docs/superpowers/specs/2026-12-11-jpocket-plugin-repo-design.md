@@ -46,7 +46,7 @@ JPocket 是个人 skill 仓库，内容只维护一份，Claude Code 和 Codex �
 JPocket/
 ├── skills/
 │   └── hello-jpocket/SKILL.md          # 示例 skill，用来端到端验证安装；加入第一个真实 skill 时删掉
-├── templates/SKILL.md                  # 新建 skill 用的模板（不会被工具加载）
+├── templates/SKILL.md.tmpl             # 新建 skill 用的模板（故意不叫 SKILL.md，免得被安装工具当成 skill）
 ├── .claude-plugin/
 │   ├── plugin.json                     # Claude Code 插件清单
 │   └── marketplace.json                # Claude Code 插件目录，source 指向仓库根 "./"

@@ -24,18 +24,60 @@ SEMVER_RE = re.compile(r"^\d+\.\d+\.\d+$")
 VERSION_FILES = (".claude-plugin/plugin.json", "plugin.json")
 MANIFEST_FILES = VERSION_FILES + (".claude-plugin/marketplace.json", ".agents/plugins/marketplace.json")
 MARKETPLACE_FILES = MANIFEST_FILES[len(VERSION_FILES):]
+# Not named SKILL.md, so installers that scan the repo never mistake it for a skill.
+TEMPLATE = Path("templates") / "SKILL.md.tmpl"
 
 _KEY_RE = re.compile(r"^([A-Za-z0-9_-]+):(.*)$")
-_BLOCK_INDICATORS = (">", ">-", "|", "|-")
+# Block scalar headers: > or |, optional chomping (+/-) and indentation digit, in either order.
+_BLOCK_RE = re.compile(r"^[>|](?:[+-]?[1-9]?|[1-9][+-])$")
+# Characters a plain (unquoted) YAML scalar may not start with.
+_PLAIN_BAD_START = tuple(",[]{}#&*!|>%@`") + ("- ", "? ")
+# An indented line that opens a nested mapping or list rather than continuing a value.
+_NESTED_RE = re.compile(r"^(?:[-?](?:\s|$)|[^\s'\"#][^:]*:(?:\s|$))")
+_ESCAPES = {"n": "\n", "t": "\t"}
+
+QUOTE_HINT = 'wrap the whole value in double quotes (write inner " as \\")'
+
+
+def _unquote(key: str, value: str, has_more_lines: bool) -> str:
+    """Strictly decode a single- or double-quoted scalar that must fit on one line."""
+    if has_more_lines:
+        raise ValueError(f"the quoted value of '{key}' continues on the next line; keep it on one line")
+    if value[0] == "'":
+        inner = value[1:-1] if len(value) >= 2 and value.endswith("'") else None
+        if inner is None or "'" in inner.replace("''", ""):
+            raise ValueError(
+                f"the value of '{key}' has an unbalanced ' quote; inside single quotes write ' as '', "
+                f"or {QUOTE_HINT}"
+            )
+        return inner.replace("''", "'")
+    match = re.fullmatch(r'"((?:[^"\\]|\\.)*)"', value)
+    if not match:
+        raise ValueError(f"the value of '{key}' has an unbalanced \" quote; {QUOTE_HINT}")
+    return re.sub(r"\\(.)", lambda m: _ESCAPES.get(m.group(1), m.group(1)), match.group(1))
+
+
+def _check_plain(key: str, parts: list[str]) -> None:
+    """Reject plain-scalar text that strict YAML parsers refuse or silently truncate."""
+    if parts and parts[0].startswith(_PLAIN_BAD_START):
+        raise ValueError(f"the value of '{key}' starts with {parts[0][0]!r}; {QUOTE_HINT}")
+    for part in parts:
+        if ": " in part or part.endswith(":"):
+            raise ValueError(f"the value of '{key}' contains ': '; {QUOTE_HINT}")
+        if " #" in part or part.startswith("#"):
+            raise ValueError(f"the value of '{key}' contains ' #', which YAML reads as a comment; {QUOTE_HINT}")
 
 
 # --- SKILL.md frontmatter ----------------------------------------------------
 
 def parse_frontmatter(text: str) -> dict[str, str]:
-    """Return the top-level `key: value` pairs of a SKILL.md frontmatter block.
+    """Return the top-level scalar `key: value` pairs of a SKILL.md frontmatter block.
 
-    Supports plain, single/double-quoted and block (`>`, `|`) scalars; ignores
-    nested structures. Raises ValueError when there is no closed frontmatter.
+    Accepts only YAML forms that strict parsers read the same way: plain scalars
+    (optionally folded over indented lines), one-line quoted scalars and block
+    scalars. Nested mappings and lists are skipped. Raises ValueError for a
+    missing or unclosed frontmatter and for values that strict YAML parsers
+    reject or silently truncate.
     """
     lines = text.replace("\r\n", "\n").split("\n")
     if lines[0].rstrip() != "---":
@@ -51,24 +93,26 @@ def parse_frontmatter(text: str) -> dict[str, str]:
         match = _KEY_RE.match(body[i])
         i += 1
         if not match:
-            continue  # indented, list, comment or blank line
+            continue  # comment or blank line at the top level
         key, value = match.group(1), match.group(2).strip()
-        if value in _BLOCK_INDICATORS:
-            block: list[str] = []
-            while i < len(body) and (body[i][:1] in (" ", "\t") or not body[i].strip()):
-                block.append(body[i].strip())
-                i += 1
-            if value.startswith(">"):
-                result[key] = " ".join(part for part in block if part).strip()
-            else:
-                result[key] = "\n".join(block).strip()
-            continue
-        if len(value) >= 2 and value[0] == value[-1] and value[0] in "'\"":
-            value = value[1:-1]
-        elif ": " in value or value.endswith(":"):
-            # Invalid YAML; Claude Code would load the skill with every field empty.
-            raise ValueError(f"the value of '{key}' contains ': ', so wrap it in quotes")
-        result[key] = value
+
+        more: list[str] = []  # indented lines that belong to this key
+        while i < len(body) and (body[i][:1] in (" ", "\t") or not body[i].strip()):
+            if body[i].strip():
+                more.append(body[i].strip())
+            i += 1
+
+        if _BLOCK_RE.match(value):
+            joiner = " " if value.startswith(">") else "\n"
+            result[key] = joiner.join(more).strip()
+        elif value[:1] in ("'", '"'):
+            result[key] = _unquote(key, value, has_more_lines=bool(more))
+        elif not value and more and _NESTED_RE.match(more[0]):
+            continue  # nested mapping or list: not a scalar we check
+        else:
+            parts = ([value] if value else []) + more
+            _check_plain(key, parts)
+            result[key] = " ".join(parts)
     return result
 
 
@@ -180,7 +224,7 @@ def validate(root: Path) -> list[str]:
 # --- new / bump --------------------------------------------------------------
 
 def new_skill(root: Path, name: str) -> Path:
-    """Create skills/<name>/SKILL.md from templates/SKILL.md and return its path."""
+    """Create skills/<name>/SKILL.md from the TEMPLATE file and return its path."""
     if not NAME_RE.match(name) or len(name) > MAX_NAME:
         raise ValueError(
             f"invalid skill name {name!r}: use lowercase letters, digits and single hyphens, "
@@ -189,7 +233,7 @@ def new_skill(root: Path, name: str) -> Path:
     skill_dir = root / "skills" / name
     if skill_dir.exists():
         raise ValueError(f"skills/{name} already exists")
-    template = (root / "templates" / "SKILL.md").read_text(encoding="utf-8")
+    template = (root / TEMPLATE).read_text(encoding="utf-8")
     skill_dir.mkdir(parents=True)
     path = skill_dir / "SKILL.md"
     path.write_text(template.replace("{{name}}", name), encoding="utf-8")
