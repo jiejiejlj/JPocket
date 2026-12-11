@@ -176,6 +176,44 @@ def validate(root: Path) -> list[str]:
     return errors
 
 
+# --- new / bump --------------------------------------------------------------
+
+def new_skill(root: Path, name: str) -> Path:
+    """Create skills/<name>/SKILL.md from templates/SKILL.md and return its path."""
+    if not NAME_RE.match(name) or len(name) > MAX_NAME:
+        raise ValueError(
+            f"invalid skill name {name!r}: use lowercase letters, digits and single hyphens, "
+            f"at most {MAX_NAME} characters"
+        )
+    skill_dir = root / "skills" / name
+    if skill_dir.exists():
+        raise ValueError(f"skills/{name} already exists")
+    template = (root / "templates" / "SKILL.md").read_text(encoding="utf-8")
+    skill_dir.mkdir(parents=True)
+    path = skill_dir / "SKILL.md"
+    path.write_text(template.replace("{{name}}", name), encoding="utf-8")
+    return path
+
+
+def bump(root: Path, version: str) -> None:
+    """Set `version` in every VERSION_FILES manifest; writes nothing unless all can be updated."""
+    if not SEMVER_RE.match(version):
+        raise ValueError(f"version {version!r} must look like 1.2.3")
+    updated: dict[Path, dict] = {}
+    for rel in VERSION_FILES:
+        path = root / rel
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            raise ValueError(f"{rel}: cannot read ({exc})") from exc
+        if not isinstance(data, dict):
+            raise ValueError(f"{rel}: top level must be a JSON object")
+        data["version"] = version
+        updated[path] = data
+    for path, data in updated.items():
+        path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
 # --- command line ------------------------------------------------------------
 
 def _cmd_validate(root: Path, use_claude: bool) -> int:
@@ -202,10 +240,27 @@ def main(argv: list[str] | None = None, root: Path = REPO_ROOT, targets: list[Pa
     sub = parser.add_subparsers(dest="command", required=True)
     p_validate = sub.add_parser("validate", help="check every skill and the plugin manifests")
     p_validate.add_argument("--no-claude", action="store_true", help="skip `claude plugin validate`")
+    p_new = sub.add_parser("new", help="create skills/NAME/SKILL.md from the template")
+    p_new.add_argument("name")
+    p_bump = sub.add_parser("bump", help="set the plugin version in every manifest")
+    p_bump.add_argument("version")
     args = parser.parse_args(argv)
 
-    if args.command == "validate":
-        return _cmd_validate(root, use_claude=not args.no_claude)
+    try:
+        if args.command == "validate":
+            return _cmd_validate(root, use_claude=not args.no_claude)
+        if args.command == "new":
+            path = new_skill(root, args.name)
+            print(f"created {path}")
+            print("next: edit the description, then run: python3 scripts/jpocket.py validate")
+            return 0
+        if args.command == "bump":
+            bump(root, args.version)
+            print(f"version set to {args.version} in {', '.join(VERSION_FILES)}")
+            return 0
+    except ValueError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
     parser.error(f"unknown command {args.command}")
     return 2
 

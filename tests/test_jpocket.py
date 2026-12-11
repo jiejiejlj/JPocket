@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import io
 import json
+import shutil
 import sys
 import tempfile
 import unittest
@@ -212,6 +213,96 @@ class ValidateRepoTest(TempDirTestCase):
         bad.mkdir()
         make_repo(bad, {"foo": skill_md("bar")})
         self.assertEqual(run_main(["validate", "--no-claude"], root=bad), 1)
+
+
+class NewSkillTest(TempDirTestCase):
+    def setUp(self) -> None:
+        super().setUp()
+        make_repo(self.tmp, {})
+        (self.tmp / "templates").mkdir()
+        shutil.copy(jpocket.REPO_ROOT / "templates" / "SKILL.md", self.tmp / "templates" / "SKILL.md")
+
+    def test_new_skill_creates_from_template(self):
+        path = jpocket.new_skill(self.tmp, "my-skill")
+        self.assertEqual(path, self.tmp / "skills" / "my-skill" / "SKILL.md")
+        text = path.read_text(encoding="utf-8")
+        self.assertEqual(jpocket.parse_frontmatter(text)["name"], "my-skill")
+        self.assertIn("# my-skill", text)
+        self.assertNotIn("{{name}}", text)
+        errors = jpocket.check_skill(path.parent)
+        self.assertEqual(len(errors), 1)
+        self.assertIn("TODO", errors[0])
+
+    def test_new_skill_rejects_bad_names(self):
+        for bad in ["My-Skill", "my skill", "技能", "-a", "a" * 65, "../escape"]:
+            with self.subTest(name=bad):
+                with self.assertRaises(ValueError):
+                    jpocket.new_skill(self.tmp, bad)
+                self.assertEqual(list((self.tmp / "skills").iterdir()), [])
+        self.assertFalse((self.tmp / "escape").exists())
+
+    def test_new_skill_refuses_existing(self):
+        existing = self.write_skill("foo", "original\n")
+        with self.assertRaises(ValueError):
+            jpocket.new_skill(self.tmp, "foo")
+        self.assertEqual((existing / "SKILL.md").read_text(encoding="utf-8"), "original\n")
+
+
+class BumpTest(TempDirTestCase):
+    def setUp(self) -> None:
+        super().setUp()
+        make_repo(self.tmp, {"foo": skill_md("foo")})
+        write_json(
+            self.tmp / "plugin.json",
+            {"$schema": "https://example/schema.json", "name": "jpocket", "version": "0.1.0", "description": "中文"},
+        )
+        self.marketplaces = {
+            rel: (self.tmp / rel).read_bytes() for rel in jpocket.MANIFEST_FILES if rel not in jpocket.VERSION_FILES
+        }
+
+    def test_bump_updates_both_versions(self):
+        jpocket.bump(self.tmp, "0.2.0")
+        self.assertEqual(
+            (self.tmp / ".claude-plugin/plugin.json").read_text(encoding="utf-8"),
+            '{\n  "name": "jpocket",\n  "version": "0.2.0"\n}\n',
+        )
+        self.assertEqual(
+            (self.tmp / "plugin.json").read_text(encoding="utf-8"),
+            '{\n  "$schema": "https://example/schema.json",\n  "name": "jpocket",\n'
+            '  "version": "0.2.0",\n  "description": "中文"\n}\n',
+        )
+        for rel, before in self.marketplaces.items():
+            self.assertEqual((self.tmp / rel).read_bytes(), before, rel)
+        self.assertEqual(jpocket.validate(self.tmp), [])
+
+    def test_bump_rejects_invalid_version_atomically(self):
+        before = {rel: (self.tmp / rel).read_bytes() for rel in jpocket.VERSION_FILES}
+        for bad in ["v1.2.3", "1.2", "1.2.3-beta", ""]:
+            with self.subTest(version=bad):
+                with self.assertRaises(ValueError):
+                    jpocket.bump(self.tmp, bad)
+                for rel, data in before.items():
+                    self.assertEqual((self.tmp / rel).read_bytes(), data, rel)
+
+    def test_bump_leaves_files_alone_when_one_is_unreadable(self):
+        (self.tmp / "plugin.json").write_text("{", encoding="utf-8")
+        before = (self.tmp / ".claude-plugin/plugin.json").read_bytes()
+        with self.assertRaises(ValueError):
+            jpocket.bump(self.tmp, "0.2.0")
+        self.assertEqual((self.tmp / ".claude-plugin/plugin.json").read_bytes(), before)
+
+
+class MainNewBumpTest(TempDirTestCase):
+    def test_main_new_and_bump(self):
+        make_repo(self.tmp, {})
+        (self.tmp / "templates").mkdir()
+        shutil.copy(jpocket.REPO_ROOT / "templates" / "SKILL.md", self.tmp / "templates" / "SKILL.md")
+        self.assertEqual(run_main(["new", "x-y"], root=self.tmp), 0)
+        self.assertTrue((self.tmp / "skills" / "x-y" / "SKILL.md").is_file())
+        self.assertEqual(run_main(["new", "x-y"], root=self.tmp), 1)
+        self.assertEqual(run_main(["bump", "9.9.9"], root=self.tmp), 0)
+        self.assertEqual(json.loads((self.tmp / "plugin.json").read_text(encoding="utf-8"))["version"], "9.9.9")
+        self.assertEqual(run_main(["bump", "bad"], root=self.tmp), 1)
 
 
 if __name__ == "__main__":
