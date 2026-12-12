@@ -23,3 +23,20 @@ python3 tests/evals/run.py --arm default --cases replay migrate --runs 3 --outpu
 ```
 
 切换到 `visible`、`old` 或 `none` 时更换 `--arm`。默认只预览，实际运行会调用当前已登录的 Codex CLI。需保留原始提交记录以便提取旧版。Claude Code 的插件验证和模型调用需单独记录。
+
+## Claude Code
+
+`claude_cases.py` 从同一份标注生成 Claude Code 的 `case.yaml` 和临时文件准备脚本，生成过程不调用模型。每条规则用 `tool_used` 和精确名称匹配，负例同时设置 `min: 0`、`max: 0` 和 `arm: both`。运行前检查生成的脚本，因为 Claude 的 `--scaffold` 会在沙箱外执行它们。
+
+```sh
+suite=$(python3 tests/evals/claude_cases.py)
+echo "$suite"
+```
+
+以下是单个用例的实跑示例，需要 Claude Code 已登录。它会消耗账号额度。使用本地报告，保持默认无插件对照，不授予 Bash 权限。
+
+```sh
+claude plugin eval . --eval-dir "$suite" --case replay --runs 1 --scaffold --allow-tools Edit Write --disallow-tools Agent --no-publish
+```
+
+先检查认证、运行错误及结果是否完整。按每项 grader 的实际记录判读，不用汇总分数代替加载率。双组评测时正例调用检查通常只显示结果，不计入总分。行为按 `check` 人工复核，需要原始工作目录时传入 `--keep-temp`。参见 [Claude Code 评测文档](https://code.claude.com/docs/en/plugin-evals)。

@@ -10,7 +10,15 @@ import tempfile
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 CASES = json.loads((HERE / "cases.json").read_text(encoding="utf-8"))
-RULES = {p.name: i for i, p in enumerate(sorted((ROOT / "skills").glob("rule-*")), 1)}
+RULES = {
+    "rule-encode-lessons-in-structure": 1,
+    "rule-exhaust-the-design-space": 2,
+    "rule-make-operations-idempotent": 3,
+    "rule-migrate-callers-then-delete-legacy-apis": 4,
+    "rule-model-the-domain": 5,
+    "rule-redesign-from-first-principles": 6,
+    "rule-subtract-before-you-add": 7,
+}
 ARMS = ("none", "default", "old", "visible")
 
 
@@ -21,10 +29,13 @@ def git(*args):
 def snapshot(where, ref):
     # Keep candidate and reference files outside the writable fixture.
     for item in git("ls-tree", "-r", "--name-only", ref, "--", "skills/").decode().splitlines():
+        if Path(item).parts[1] not in RULES:
+            continue
         target = where / item
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(git("show", f"{ref}:{item}"))
-    assert {p.name for p in (where / "skills").glob("rule-*")} == set(RULES)
+    if any(not (where / "skills" / name / "SKILL.md").is_file() for name in RULES):
+        raise ValueError(f"Missing rule at {ref}")
 
 
 def readings(events):
@@ -57,7 +68,16 @@ def files_in(work):
     return paths
 
 
+def check_case(case):
+    if not re.fullmatch(r"[a-z0-9-]+", case["id"]):
+        raise ValueError("Invalid case directory")
+    for name in case["files"]:
+        if not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.-]*", name):
+            raise ValueError(f"Invalid fixture filename: {name!r}")
+
+
 def trial(case, arm, out, source, model):
+    check_case(case)
     with tempfile.TemporaryDirectory(prefix="jpocket-case-") as folder:
         work = Path(folder)
         if arm != "none":
@@ -111,6 +131,7 @@ def main():
         for index in range(1, args.runs + 1):
             for name in args.cases:
                 case = next(c for c in CASES if c["id"] == name)
+                check_case(case)
                 out = args.output / f"{args.arm}-{name}-{index}"
                 if not args.execute:
                     print("dry run", out.name, version, ref[:7])
@@ -119,7 +140,10 @@ def main():
                 meta = dict(version=version, model=args.model, arm=args.arm, case=name,
                             revision=ref if args.arm != "none" else None, rules=RULES)
                 (out / "meta.json").write_text(json.dumps(meta, indent=2)+"\n")
-                trial(case, args.arm, out, source, args.model)
+                try:
+                    trial(case, args.arm, out, source, args.model)
+                except (subprocess.TimeoutExpired, subprocess.CalledProcessError, RuntimeError) as exc:
+                    raise SystemExit(f"Incomplete trial ({type(exc).__name__}). Check {out}") from exc
 
 
 if __name__ == "__main__":
