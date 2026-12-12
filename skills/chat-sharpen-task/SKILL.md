@@ -1,18 +1,19 @@
 ---
 name: chat-sharpen-task
-description: "挖掘任务的深度，而不是扩大范围，然后重新编写这段 Prompt。"
+description: "在不扩大任务范围的前提下，深化任务要求并改写提示词。"
 disable-model-invocation: true
 ---
 
-I want a deeper version of this task, not a bigger one. Before rewriting it, do four things:
+保持任务范围不变，让任务要求更有深度。改写提示词前，先回答以下四个问题。
 
-1. Say what a top professional in this field would do here that I'm not asking for.
-2. Name the rawest material they would start from instead of what has already been digested for me.
-3. Name the specific methods and tools they would use.
-4. Say what, other than you or me, would show the result is right.
+1. 面对这项任务，该领域的顶尖专家还会做哪些使用者没有明确要求的事？
+2. 专家会从哪些未经他人整理或解读的第一手材料入手？
+3. 专家会采用哪些具体的方法和工具？
+4. 除了你和使用者的判断，还有哪些客观证据能验证结果是否正确？
 
-Then rewrite my prompt to ask for exactly that.
+根据以上四项分析改写使用者的提示词，准确写明任务要求，并在新提示词中明确以下两点。
 
-Have the rewritten prompt ask the agent to prototype any choice an experiment can settle and recommend an option based on what it observed. Leave product or preference choices that no experiment can settle for me to make.
+- 凡是能通过实验判断哪种方案更合适的，智能体都要制作原型进行验证，并根据实际观察结果推荐方案。
+- 凡是无法通过实验确定的产品取舍或个人偏好，都交由使用者决定。
 
-Return the four observations and the rewritten prompt. Stop there. Do not execute the rewritten task or run the experiments it proposes unless the user explicitly asks you to.
+输出上述四项分析和改写后的提示词，到此停止。除非使用者明确要求，否则不要执行改写后的任务，也不要开展其中提出的实验。
