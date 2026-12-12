@@ -1,19 +1,22 @@
 ---
 name: rule-subtract-before-you-add
-description: "Apply when adding features, refactoring, rewriting, or extending existing code or prompts. Before adding complexity, check what can be removed, simplified, or combined within the scope of the change."
+description: "Apply when adding features, refactoring, or rewriting code, prompts, or documentation. Check for simplifications within the task before adding complexity. Get explicit user approval before deleting functions, files, APIs, or compatibility layers."
 ---
 
 # Subtract Before You Add
 
-When evolving a system, remove complexity first, then build. Default to subtraction.
+Before adding complexity, check whether simplifying or combining existing work would meet the requirement. Avoid speculative abstractions, redundant checks, and unnecessary instructions.
 
-Make simplification a continual investment. Leave the design slightly simpler and more capable behind the same or smaller surface than you found it.
+## Scope
 
-- Sequence removal before construction
-- Cut before you polish (get to the minimum before investing in quality)
-- Design for observed usage, not speculative edge cases
-- No speculative validators, parsers, or guards beyond what the spec demands
-- Simplify prompts (remove redundant instructions, excessive templates)
-- When a reference has no novel content, delete it rather than leaving a stub
+Within the requested change, simplify local logic, merge duplicate conditions, and consolidate repeated instructions without a separate approval step. Preserve required behavior, compatibility, and intentional safeguards.
 
-The sign that you skipped this: the diff only adds, and the new code sits next to dead or redundant code it could have replaced.
+Report unrelated cleanup opportunities without acting on them, even in a file you are already editing.
+
+## Confirm deletions
+
+Before deleting a standalone item such as a function, file, API, or compatibility layer, list its name and location, explain why it appears unnecessary, and describe the impact. Wait for explicit user approval and delete only approved items.
+
+During an API migration, migrate callers and verify the new behavior first. Obtain approval for every proposed deletion, including obsolete tests and adapters.
+
+**Verify** that the change meets the requirement without duplicating existing behavior or removing anything outside the agreed scope. An additions-only change is fine when there is nothing useful to simplify.
