@@ -1,2 +1,63 @@
 # JPocket
-agent skills
+
+一个随身携带的 agent skill 口袋：同一份 skill，Claude Code、Codex 以及其他支持 Agent Skills 的工具都能直接安装使用。
+
+> **English:** JPocket is a pocket of agent skills packaged as a Claude Code plugin and a Codex plugin from one `skills/` folder.
+> Install it in Claude Code with `/plugin marketplace add jiejiejlj/JPocket` then `/plugin install jpocket@jpocket`,
+> in Codex with `codex plugin marketplace add jiejiejlj/JPocket` then install JPocket from the plugin list,
+> or in any other Agent Skills tool with `npx skills add jiejiejlj/JPocket`.
+
+## 安装
+
+### Claude Code
+
+在 Claude Code 里运行：
+
+```
+/plugin marketplace add jiejiejlj/JPocket
+/plugin install jpocket@jpocket
+```
+
+Claude Code 2.1.275 及以上也可以一步完成：`/plugin install jpocket --marketplace jiejiejlj/JPocket`。
+
+装好后 skill 显示为 `jpocket:<skill名>`。
+
+### Codex
+
+```
+codex plugin marketplace add jiejiejlj/JPocket
+```
+
+然后在 Codex App 的插件列表里找到 JPocket 并安装。Codex 目前没有命令行安装插件的命令。
+
+### 其他工具
+
+```
+npx skills add jiejiejlj/JPocket
+```
+
+## 更新
+
+- Claude Code：`claude plugin marketplace update jpocket`，再运行 `claude plugin update jpocket@jpocket`，重启后生效。
+- Codex：`codex plugin marketplace upgrade jpocket`。
+
+## 开发
+
+所有 skill 都在 `skills/<名字>/SKILL.md`。仓库约定见 [AGENTS.md](AGENTS.md)。
+
+```
+python3 scripts/jpocket.py new <名字>      # 从模板新建 skill
+python3 scripts/jpocket.py validate        # 检查所有 skill 和插件清单
+python3 scripts/jpocket.py bump <版本号>    # 同时修改两个 plugin.json 的版本号
+python3 scripts/jpocket.py check-bump      # 和 main 比，检查改了 skill 有没有升版本
+python3 scripts/jpocket.py link            # 把 skill 软链接到 ~/.claude/skills 和 ~/.agents/skills
+python3 scripts/jpocket.py unlink          # 移除这些链接
+```
+
+在自己的电脑上，`link` 和安装插件二选一，否则同一个 skill 会出现两次。
+
+脚本只依赖 Python 3.9+ 标准库。测试：`python3 -m unittest discover -s tests -v`。
+
+## 许可证
+
+[MIT](LICENSE)
