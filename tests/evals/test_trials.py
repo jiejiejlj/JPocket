@@ -3,14 +3,51 @@ import json
 from pathlib import Path
 import re
 import subprocess
+import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from claude_cases import case_files
-from run import CASES, HERE, ROOT, RULES, check_case, readings
+from report import summarize
+from run import CASES, HERE, ROOT, RULES, check_case, main, readings
 
 
 class TrialTests(unittest.TestCase):
+    def test_preview_uses_no_model_cli_and_writes_no_results(self):
+        with tempfile.TemporaryDirectory() as dest:
+            args = ["run.py", "--arm", "none", "--cases", "replay", "--output", dest]
+            with patch.object(sys, "argv", args), patch("run.git", return_value=b"1234567"), \
+                    patch("subprocess.run") as launch, patch("builtins.print") as display:
+                main()
+                launch.assert_not_called()
+                self.assertEqual(display.call_args.args[0], "dry run")
+            self.assertEqual(list(Path(dest).iterdir()), [])
+
+    def test_report_excludes_partial_runs_and_separates_controls(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for arm, status in (("none", "turn.completed"), ("default", "turn.completed"),
+                                ("visible", "turn.failed")):
+                out = root / arm
+                out.mkdir()
+                meta = dict(version="cli", model="test", rules=RULES, arm=arm, case="replay", revision=None)
+                (out / "meta.json").write_text(json.dumps(meta))
+                (out / "events.jsonl").write_text(json.dumps({"type": status}))
+                (out / "result.json").write_text("{}")
+            groups, incomplete = summarize([root, root])
+            self.assertEqual(incomplete, [root.resolve() / "visible"])
+            self.assertEqual(groups["cli", "test", "none", "-"], {"runs": 1})
+            candidate = groups["cli", "test", "default", "-"]
+            self.assertEqual(candidate[3, "yes", "trials"], 1)
+            self.assertEqual(candidate[3, "yes", "observed"], 0)
+            self.assertEqual(candidate[4, "no", "trials"], 1)
+            self.assertEqual(candidate[4, "no", "observed"], 0)
+            path = root / "default" / "meta.json"
+            path.write_text(json.dumps(dict(json.loads(path.read_text()), scenario={"yes": []})))
+            with self.assertRaisesRegex(ValueError, "Case changed"):
+                summarize([root])
+
     def test_read_requires_successful_output(self):
         name = next(n for n, i in RULES.items() if i == 3)
         body = (ROOT / "skills" / name / "SKILL.md").read_text()

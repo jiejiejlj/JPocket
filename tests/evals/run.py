@@ -114,7 +114,7 @@ def trial(case, arm, out, source, model):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("--arm", choices=ARMS, required=True)
     parser.add_argument("--cases", nargs="+", choices=[c["id"] for c in CASES], required=True)
     parser.add_argument("--model", default="gpt-6.2-sol")
@@ -123,7 +123,8 @@ def main():
     parser.add_argument("--execute", action="store_true", help="Use the signed-in account's quota")
     args = parser.parse_args()
     ref = git("rev-parse", "edb6594" if args.arm == "old" else "HEAD").decode().strip()
-    version = subprocess.check_output(["codex", "--version"], text=True).strip()
+    if args.execute:
+        version = subprocess.check_output(["codex", "--version"], text=True).strip()
     with tempfile.TemporaryDirectory(prefix="jpocket-source-") as tmp:
         source = Path(tmp)
         if args.arm != "none":
@@ -134,10 +135,10 @@ def main():
                 check_case(case)
                 out = args.output / f"{args.arm}-{name}-{index}"
                 if not args.execute:
-                    print("dry run", out.name, version, ref[:7])
+                    print("dry run", out.name, args.model, ref[:7] if args.arm != "none" else "-")
                     continue
                 out.mkdir(parents=True, exist_ok=False)
-                meta = dict(version=version, model=args.model, arm=args.arm, case=name,
+                meta = dict(version=version, model=args.model, arm=args.arm, case=name, scenario=case,
                             revision=ref if args.arm != "none" else None, rules=RULES)
                 (out / "meta.json").write_text(json.dumps(meta, indent=2)+"\n")
                 try:
