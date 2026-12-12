@@ -1,0 +1,19 @@
+# 第三方声明
+
+## pstack
+
+以下七条规则改编自 Lauren Tan（poteto）的 [pstack 原则](https://github.com/cursor/plugins/tree/c6a1d764ee9eb0308ee099e17c04e566c76128b9/pstack/skills)。表中的上游链接固定到核对过的源码版本。JPocket 保留了原则的名称主干，将前缀改为 `rule-`，允许 Agent 自动选择，并重写了描述和正文。
+
+| JPocket | pstack |
+| --- | --- |
+| [rule-encode-lessons-in-structure](skills/rule-encode-lessons-in-structure/SKILL.md) | [principle-encode-lessons-in-structure](https://github.com/cursor/plugins/blob/c6a1d764ee9eb0308ee099e17c04e566c76128b9/pstack/skills/principle-encode-lessons-in-structure/SKILL.md) |
+| [rule-exhaust-the-design-space](skills/rule-exhaust-the-design-space/SKILL.md) | [principle-exhaust-the-design-space](https://github.com/cursor/plugins/blob/c6a1d764ee9eb0308ee099e17c04e566c76128b9/pstack/skills/principle-exhaust-the-design-space/SKILL.md) |
+| [rule-make-operations-idempotent](skills/rule-make-operations-idempotent/SKILL.md) | [principle-make-operations-idempotent](https://github.com/cursor/plugins/blob/c6a1d764ee9eb0308ee099e17c04e566c76128b9/pstack/skills/principle-make-operations-idempotent/SKILL.md) |
+| [rule-migrate-callers-then-delete-legacy-apis](skills/rule-migrate-callers-then-delete-legacy-apis/SKILL.md) | [principle-migrate-callers-then-delete-legacy-apis](https://github.com/cursor/plugins/blob/c6a1d764ee9eb0308ee099e17c04e566c76128b9/pstack/skills/principle-migrate-callers-then-delete-legacy-apis/SKILL.md) |
+| [rule-model-the-domain](skills/rule-model-the-domain/SKILL.md) | [principle-model-the-domain](https://github.com/cursor/plugins/blob/c6a1d764ee9eb0308ee099e17c04e566c76128b9/pstack/skills/principle-model-the-domain/SKILL.md) |
+| [rule-redesign-from-first-principles](skills/rule-redesign-from-first-principles/SKILL.md) | [principle-redesign-from-first-principles](https://github.com/cursor/plugins/blob/c6a1d764ee9eb0308ee099e17c04e566c76128b9/pstack/skills/principle-redesign-from-first-principles/SKILL.md) |
+| [rule-subtract-before-you-add](skills/rule-subtract-before-you-add/SKILL.md) | [principle-subtract-before-you-add](https://github.com/cursor/plugins/blob/c6a1d764ee9eb0308ee099e17c04e566c76128b9/pstack/skills/principle-subtract-before-you-add/SKILL.md) |
+
+Copyright (c) 2026 Lauren Tan
+
+每个规则目录中的 `LICENSE` 均保留 [pstack 的 MIT 许可全文](https://github.com/cursor/plugins/blob/c6a1d764ee9eb0308ee099e17c04e566c76128b9/pstack/LICENSE)，以便单独安装时随规则一起分发。可查看[本地副本](skills/rule-model-the-domain/LICENSE)。

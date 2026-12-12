@@ -17,6 +17,8 @@ jobs:
           python-version: "3.9"
       - name: Unit tests
         run: python -m unittest discover -s tests -v
+      - name: Check evaluation fixtures and scoring offline
+        run: python -m unittest discover -s tests/evals -v
       - name: Validate skills and manifests
         run: python scripts/jpocket.py validate --no-claude
       - name: Version bumped when skills change

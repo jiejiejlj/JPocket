@@ -25,7 +25,7 @@ JPocket 是一个 agent skill 合集，同时是 Claude Code 插件、Codex 插�
      推送到 `main` 或者开 PR 时，CI 也会跑这项检查。
 6. 提交。
 
-第一个真实 skill 加入时，删除 `skills/hello-jpocket`。
+编写或审核 `rule-*` 时，参阅 [Rule 类 Skill 编写指南](docs/rule-skill-guide.md)，核对触发条件、正文格式、授权边界和复测方法。
 
 ## 规则
 

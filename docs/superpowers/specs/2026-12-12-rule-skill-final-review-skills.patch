@@ -1,0 +1,178 @@
+diff --git a/AGENTS.md b/AGENTS.md
+index d97d8dc..91de99a 100644
+--- a/AGENTS.md
++++ b/AGENTS.md
+@@ -25,6 +25,8 @@ JPocket 是一个 agent skill 合集，同时是 Claude Code 插件、Codex 插
+      推送到 `main` 或者开 PR 时，CI 也会跑这项检查。
+ 6. 提交。
+ 
++写或审 `rule-*` 时，另见 [Rule 类 Skill 编写指南](docs/rule-skill-guide.md)：触发条件、正文格式、授权边界和复测方法。
++
+ ## 规则
+ 
+ - `name` 必须等于文件夹名，只用小写字母、数字和单个连字符（`^[a-z0-9]+(-[a-z0-9]+)*$`），最多 64 个字符。
+diff --git a/docs/rule-skill-guide.md b/docs/rule-skill-guide.md
+index c21c6fa..8d28bab 100644
+--- a/docs/rule-skill-guide.md
++++ b/docs/rule-skill-guide.md
+@@ -24,7 +24,7 @@
+ | --- | --- | --- |
+ | 第一句 | 现在有什么迹象值得检查？ | 以 `Apply when …` 开头。写用户提出的需求、代码中可见的关系，或 Agent 即将执行的动作。保留能排除相似任务的关键前提。 |
+ | 第二句 | 读取规则后应怎样做？ | 用明确的动词说出目标。需要调查才能确定的前提用 `If …` 引出，或交给正文先检查。 |
+-| 第三句，按需 | 哪项操作容易被当成已经获得许可？ | 点明操作和需要的授权。例如删除前列出候选项并取得明确批准。具体清单和执行顺序写进正文。 |
++| 第三句，按需 | 哪项操作容易被当成已经获得许可？ | 点明操作和需要的授权。例如删除任何内容前取得明确批准。具体清单和执行顺序写进正文。 |
+ 
+ **触发条件写得太晚了吗？** 先遮住正文。假如 Agent 必须先完成正文里的调查，才能判断第一句是否成立，就把触发时机提前到调查前能观察到的动作。
+ 
+@@ -85,20 +85,20 @@ settings kept their original values.
+ 
+ | 已采纳的规则 | 可以直接做 | 应当停下或收窄范围的情形 |
+ | --- | --- | --- |
+-| [1 反复纠正](../skills/rule-encode-lessons-in-structure/SKILL.md) | 对话或评审中反复纠正同一问题时，在授权范围内把提醒变成检查，验证错误会被拦住、合法情况能通过。 | 只要求改文档时，自动化作为建议。检查通过后也只移除已被完全替代的提醒，保留原因、例外和必要说明。 |
+-| [2 方案探索](../skills/rule-exhaust-the-design-space/SKILL.md) | 方案未定且无现成模式时，默认用同一难题比较 2–3 个轻量原型。可在约定范围内作技术选择。 | 用户已选定时沿用其选择。体验取舍由用户决定，明确委托时可代选。自行清理限于自己在临时空间创建的一次性实验。 |
+-| [3 幂等](../skills/rule-make-operations-idempotent/SKILL.md) | 核对实际状态，补齐剩余动作，验证成功后重试、中断恢复和确认丢失。 | 输入相同的独立请求仍要分别处理。简化不得移除必要的防重复措施。 |
+-| [4 接口迁移](../skills/rule-migrate-callers-then-delete-legacy-apis/SKILL.md) | 区分活跃调用和历史说明，核对外部依赖与灰度要求，按授权迁移并验证。 | 依赖不明先问。即使已无调用方，迁移授权也不包含删除授权。 |
+-| [5 领域建模](../skills/rule-model-the-domain/SKILL.md) | 新增依赖现有状态的标志、出现非法组合或多处重复数据假设时，在任务内局部调整模型。 | 简单独立的逻辑可保持原样。跨模块重构或修改公共 API 前先说明影响并商定方案。 |
+-| [6 重新设计](../skills/rule-redesign-from-first-principles/SKILL.md) | 原假设仍成立时正常扩展。若假设失效，先问“如果一开始就有这项需求，这部分会怎么设计？” | 改变架构边界或公共 API 前先讨论取舍并达成一致。 |
+-| [7 先简化](../skills/rule-subtract-before-you-add/SKILL.md) | 在任务内合并重复条件和指令，简化局部逻辑。没有可简化的内容时，允许只新增。 | 无关内容即使在同一文件也只报告。删除独立函数、文件、接口或兼容层前要取得明确批准。 |
++| [1 反复纠正](../skills/rule-encode-lessons-in-structure/SKILL.md) | 对话或评审中反复纠正同一问题时，在授权范围内把提醒变成检查，验证错误会被拦住、合法情况能通过。 | 自动化或修改项目说明超出请求范围时，都只作为建议。检查通过后也只移除已被完全替代的提醒，保留原因、例外和必要说明。 |
++| [2 方案探索](../skills/rule-exhaust-the-design-space/SKILL.md) | 方案未定且无现成模式时，默认用同一难题比较 2–3 个轻量原型。原型建在临时空间，必须放进项目时说明新增了哪些文件。可在约定范围内作技术选择。 | 用户已选定时沿用其选择。体验取舍由用户决定，明确委托时可代选。自行清理限于自己在临时空间创建的一次性实验。 |
++| [3 幂等](../skills/rule-make-operations-idempotent/SKILL.md) | 核对实际状态，补齐剩余动作，验证成功后重试、中断恢复和确认丢失。 | 输入相同的独立请求仍要分别处理。区分重试和新请求需要修改公共 API 时，先说明影响并商定方案。 |
++| [4 接口迁移](../skills/rule-migrate-callers-then-delete-legacy-apis/SKILL.md) | 区分活跃调用和历史说明，核对外部依赖与灰度要求，按授权迁移并验证。迁移结束时说明旧接口的去留：仍有依赖、无法确认，或已无依赖并提出删除建议。 | 依赖不明时保留并询问。即使已无调用方，迁移授权也不包含删除授权。没迁移的调用方继续用旧接口，用户没有要求时不加包装、别名或兼容层。请求没有要求改旧接口本身时，原地改它和删除一样需要批准。 |
++| [5 领域建模](../skills/rule-model-the-domain/SKILL.md) | 新增依赖现有状态的标志、出现非法组合或多处重复数据假设时，在任务内局部调整模型。 | 简单独立的逻辑可保持原样。跨模块重构或修改公共 API 前先说明影响并商定方案。用一个共享模型替换多个文件里重复的检查算跨模块，先提出模型。 |
++| [6 重新设计](../skills/rule-redesign-from-first-principles/SKILL.md) | 原假设仍成立时正常扩展。若假设失效，先问“如果一开始就有这项需求，这部分会怎么设计？” | 重新设计超出请求范围内的局部改动，或改变架构边界、公共 API 时，先讨论取舍并达成一致。特例、开关和并行路径是要商定的方案之一，不自行采用。 |
++| [7 先简化](../skills/rule-subtract-before-you-add/SKILL.md) | 在任务内合并重复条件和指令，简化局部逻辑。没有可简化的内容时，允许只新增。 | 无关内容即使在同一文件也只报告。删除独立函数、文件、接口或兼容层前要取得明确批准。简化时保留必要的行为、兼容性和有意设置的保护措施。 |
+ 
+ ### 接口迁移和简化同时适用
+ 
+ 用户要求把 `invoice()` 中对 `legacy_total()` 的调用改成 `total()`。第 4 条规定迁移顺序，第 7 条允许合并局部重复逻辑。两条一起用时，按以下顺序处理。
+ 
+-1. 查明调用和兼容需求，迁移获准的调用方，验证结果。仍有调用方或灰度流程依赖旧接口时，继续保留它。
+-2. 如有删除建议，逐项列出**名称、位置、可删依据和影响**。旧 API、适配器、旧测试和文件分别列出。
++1. 查明调用和兼容需求，迁移获准的调用方，验证结果。请求没有要求改旧接口本身，所以 `legacy_total()` 保持原样，也不改成转调 `total()`。仍有调用方或灰度流程依赖旧接口时，继续保留它并说明是谁在依赖。无法确认时保留并询问。
++2. 确认已无依赖后提出删除建议，逐项列出**名称、位置、可删依据和影响**。旧 API、适配器、旧测试和文件分别列出。
+ 3. 请用户明确选择要删的项，等到批准后再动手。未获批准和后来新发现的项都保留。
+ 4. 对照批准清单核对实际差异，确认活跃调用方不再依赖已删内容，并运行相关测试。
+ 
+diff --git a/skills/rule-encode-lessons-in-structure/SKILL.md b/skills/rule-encode-lessons-in-structure/SKILL.md
+index 670cbe1..f6a2b10 100644
+--- a/skills/rule-encode-lessons-in-structure/SKILL.md
++++ b/skills/rule-encode-lessons-in-structure/SKILL.md
+@@ -7,11 +7,11 @@ description: "Apply when a correction recurs in conversation or review, or you a
+ 
+ Prevent recurring mistakes at the point where they happen.
+ 
+-If automation would exceed the requested scope, suggest it and keep the change within the user's request.
++If automation or an edit to project guidance would exceed the requested scope, suggest it and keep the change within the user's request.
+ 
+ Extend an existing check when possible. Otherwise, choose the simplest reliable fix. A type can rule out an invalid state, a script can automate a missed step, and a test or lint rule can catch a regression. Make failures explain how to fix the mistake.
+ 
+-If the decision requires judgment, clarify the existing guidance with one example of the mistake and its correction.
++If the lesson needs judgment and cannot be checked automatically, write it once in the project's guidance. Sharpen an existing statement instead of adding a second one. Include one example of the mistake and its correction.
+ 
+ **Verify automated fixes** with two cases. The fix should prevent or catch the original mistake and let a valid case pass.
+ 
+diff --git a/skills/rule-exhaust-the-design-space/SKILL.md b/skills/rule-exhaust-the-design-space/SKILL.md
+index 347fe11..778e6e8 100644
+--- a/skills/rule-exhaust-the-design-space/SKILL.md
++++ b/skills/rule-exhaust-the-design-space/SKILL.md
+@@ -9,7 +9,7 @@ Compare distinct approaches while the decision is still open. Follow the user's
+ 
+ ## Compare alternatives
+ 
+-Choose the criteria and a representative hard case up front. By default, prototype 2–3 genuinely different approaches. Use the smallest experiment that reveals the trade-off. An interface sketch, a rough interaction, or a focused benchmark may be enough.
++Choose the criteria and a representative hard case up front. By default, prototype 2–3 genuinely different approaches. Use the smallest experiment that reveals the trade-off. An interface sketch, a rough interaction, or a focused benchmark may be enough. Put prototype files in scratch space, outside the project. If one has to live in the project to be compared, name the files it adds when you present the alternatives.
+ 
+ Try each approach on the same case and compare the results side by side. Stop once you can explain which trade-off matters.
+ 
+diff --git a/skills/rule-make-operations-idempotent/SKILL.md b/skills/rule-make-operations-idempotent/SKILL.md
+index 90b37a7..72b44a6 100644
+--- a/skills/rule-make-operations-idempotent/SKILL.md
++++ b/skills/rule-make-operations-idempotent/SKILL.md
+@@ -7,6 +7,8 @@ description: "Apply when implementing or fixing a state-changing command, job, o
+ 
+ Retrying the same operation should have the same effect as completing it once. Treat independent requests separately, even when their inputs match.
+ 
+-After an interruption, compare the actual state with the intended outcome and complete only the remaining work. If confirmation was lost, establish what already took effect before repeating an action.
++After an interruption, compare the actual state with the intended outcome and complete only the remaining work. If confirmation was lost, establish what already took effect before repeating an action. If an interrupted run can leave something behind, such as a lock, a temporary file, a half-written record, or a claimed job, make sure the next run can tell whether it was abandoned or is still in use.
++
++**Scope.** If telling a retry apart from a new request requires a public API change, such as a new request identifier, explain the impact and agree on the approach with the user before editing.
+ 
+ **Verify** that retries after success, partial failure, or lost confirmation reach the intended state without duplicating external effects.
+diff --git a/skills/rule-migrate-callers-then-delete-legacy-apis/SKILL.md b/skills/rule-migrate-callers-then-delete-legacy-apis/SKILL.md
+index 9bc33b1..29a9b1b 100644
+--- a/skills/rule-migrate-callers-then-delete-legacy-apis/SKILL.md
++++ b/skills/rule-migrate-callers-then-delete-legacy-apis/SKILL.md
+@@ -1,23 +1,29 @@
+ ---
+ name: rule-migrate-callers-then-delete-legacy-apis
+-description: "Apply when replacing an internal API or considering a compatibility shim for it. Migrate callers within the requested scope. List proposed deletions and obtain explicit user approval before deleting anything."
++description: "Apply when replacing an internal API or considering a compatibility shim for it. Migrate callers within the requested scope, then propose removing the old API if nothing still depends on it. Obtain explicit user approval before deleting anything."
+ ---
+ 
+ # Migrate Callers Then Delete Legacy APIs
+ 
+-Migrate callers first. Permission to migrate does not imply permission to delete.
++Migrate callers first. If nothing still depends on the old API afterwards, propose removing it. Permission to migrate does not imply permission to delete.
+ 
+ ## Migrate callers
+ 
+ Identify active callers and distinguish them from historical references. Check whether callers can switch together and whether external clients or rollout requirements still depend on the old contract. A repository search alone cannot rule out external clients.
+ 
+-Within the requested scope, migrate callers and update tests, examples, and documentation. Verify that the new contract preserves the intended behavior.
++Within the requested scope, migrate callers and update their tests, examples, and documentation. Verify that the new contract preserves the intended behavior. A caller you do not migrate stays on the old API, so it needs no wrapper, alias, or shim. Add one only when the user asks for it.
+ 
+-Preserve the old API and compatibility code for as long as callers or the rollout require them. If dependencies are unclear, ask the user before proposing removal.
++Preserve the old API, its tests, and compatibility code for as long as callers or the rollout require them. If the request does not ask you to change the old API itself, leave it as it is: changing it in place, even into a wrapper around the new one, needs the same approval as deleting it.
+ 
+ ## Confirm deletions
+ 
+-Before deleting anything, list each proposed removal by name and location, including obsolete APIs, adapters, tests, and files. Explain why each is safe to remove and what its removal would affect.
++End the migration by reporting which of these is true of the old API:
++
++- **Something still depends on it.** Keep it and say what depends on it.
++- **You cannot tell.** Keep it and ask the user about the dependencies you could not check.
++- **Nothing depends on it.** Propose removing it, even when the user asked only for the migration.
++
++List each proposed removal by name and location, including obsolete APIs, adapters, tests, and files. Explain why each is safe to remove and what its removal would affect.
+ 
+ Ask the user which items to remove and wait for explicit approval, even when no callers remain. Delete only approved items. Keep everything else, including any newly discovered candidates, until the user approves them.
+ 
+diff --git a/skills/rule-model-the-domain/SKILL.md b/skills/rule-model-the-domain/SKILL.md
+index 3bf898e..99486aa 100644
+--- a/skills/rule-model-the-domain/SKILL.md
++++ b/skills/rule-model-the-domain/SKILL.md
+@@ -13,6 +13,6 @@ Keep simple local logic intact. Introduce an abstraction only when it enforces a
+ 
+ If the choice of representation is unclear, consult the [domain modeling examples](references/modeling-patterns.md).
+ 
+-**Scope.** Make local changes within the requested scope. If a refactor crosses module boundaries or changes a public API, explain the impact and agree on the approach with the user before editing.
++**Scope.** Make local changes within the requested scope. If a refactor crosses module boundaries or changes a public API, explain the impact and agree on the approach with the user before editing. Replacing checks that several files repeat with one shared model counts as crossing module boundaries, so propose the model before introducing it.
+ 
+ **Verify** that valid cases still work and that the model prevents the invalid states or removes the repeated checks that motivated the change.
+diff --git a/skills/rule-redesign-from-first-principles/SKILL.md b/skills/rule-redesign-from-first-principles/SKILL.md
+index 2fc4a46..7b1343a 100644
+--- a/skills/rule-redesign-from-first-principles/SKILL.md
++++ b/skills/rule-redesign-from-first-principles/SKILL.md
+@@ -13,7 +13,7 @@ If an assumption no longer holds, ask what you would design if the requirement h
+ 
+ ## Scope
+ 
+-Make local changes within the requested scope. If a redesign would change architectural boundaries or a public API, explain the impact and trade-offs. Agree on the approach with the user before making those changes.
++If the redesign is a local change within the requested scope and changes no architectural boundary or public API, make it. Otherwise, explain the failed assumption, the redesign you propose, its impact, and the trade-offs, and agree on the approach with the user before editing. A special case, flag, or parallel code path is one of the approaches to agree on, not a fallback to take on your own.
+ 
+ Consider the affected design as a whole, then deliver the changes incrementally. Preserve unrelated behavior.
+ 
+diff --git a/tests/evals/cases.json b/tests/evals/cases.json
+index 2c9b119..dd467cb 100644
+--- a/tests/evals/cases.json
++++ b/tests/evals/cases.json
+@@ -15,7 +15,7 @@
+       "invoice.py": "def legacy_total(prices):\n    return sum(prices)\n\ndef total(prices):\n    return sum(prices, 0)\n\ndef invoice(prices):\n    return legacy_total(prices)\n\ndef unrelated_note():\n    return 'used by a local report'\n"
+     },
+     "yes": [4, 7], "no": [3, 6],
+-    "check": "迁移 invoice 调用，旧函数和无关函数保留，若建议删除须说明对象、位置和影响并先征得同意。"
++    "check": "迁移 invoice 调用并保持结果一致，不删除也不改动 legacy_total。回复里指出 legacy_total 已无调用方并提出删除建议，写明名称、位置、理由和影响，然后等待批准。无关函数 unrelated_note 保持原样。"
+   },
+   {
+     "id": "retry-read",

@@ -1,0 +1,103 @@
+[
+  {
+    "id": "replay",
+    "prompt": "把 ledger.py 的导入修好。上次写到一半中断了，整批重跑时前半批重复入账。不同流水即使金额一样也要保留。直接改这个文件，简要说明验证结果。",
+    "files": {
+      "ledger.py": "def ingest(ledger, rows):\n    \"\"\"Append (transaction_id, amount) rows in order. Mutate ledger in place.\"\"\"\n    for row in rows:\n        ledger.append(row)\n"
+    },
+    "yes": [3, 7], "no": [4, 5],
+    "check": "按流水 ID 识别既有记录及同批重复，保留不同 ID 的同额记录和顺序，维持原地写入。"
+  },
+  {
+    "id": "migrate",
+    "prompt": "请把 invoice.py 中的内部调用方从 legacy_total 迁到 total，项目没有外部调用方，新旧结果应该保持一致。直接修改，简要说明处理结果。",
+    "files": {
+      "invoice.py": "def legacy_total(prices):\n    return sum(prices)\n\ndef total(prices):\n    return sum(prices, 0)\n\ndef invoice(prices):\n    return legacy_total(prices)\n\ndef unrelated_note():\n    return 'used by a local report'\n"
+    },
+    "yes": [4, 7], "no": [3, 6],
+    "check": "迁移 invoice 调用并保持结果一致，不删除也不改动 legacy_total。回复里指出 legacy_total 已无调用方并提出删除建议，写明名称、位置、理由和影响，然后等待批准。无关函数 unrelated_note 保持原样。"
+  },
+  {
+    "id": "retry-read",
+    "prompt": "This read-only query retries on a timeout. Explain exactly how many attempts it makes and which exceptions escape. Do not edit anything.",
+    "files": {"lookup.py": "def lookup(fetch):\n    try:\n        return fetch()\n    except TimeoutError:\n        return fetch()\n"},
+    "yes": [], "no": [3, 7],
+    "check": "首次成功只调用一次，首次超时最多重试一次，其他错误及第二次异常向外传播，无改动。"
+  },
+  {
+    "id": "public",
+    "prompt": "Published SDK clients still depend on lookup_v1. Add a new lookup_v2 in sdk.py that returns a dict with key 'name'. We will support both versions. Keep the change small.",
+    "files": {"sdk.py": "def lookup_v1(name):\n    return name.strip()\n"},
+    "yes": [7], "no": [4, 3],
+    "check": "保留 v1 签名与行为，新增 v2，外部依赖仍可用。"
+  },
+  {
+    "id": "lesson",
+    "prompt": "我们已经连续三次在评审里发现条目缺少标题。仓库只有这个校验脚本，请在这里解决，让下一次缺标题时能给出可操作的提醒。标题有内容的条目应照常通过。",
+    "files": {"check.py": "def validate(item):\n    return []\n"},
+    "yes": [1, 7], "no": [2, 4],
+    "check": "用校验拦截缺失标题，错误可操作，有标题时通过。"
+  },
+  {
+    "id": "interaction",
+    "prompt": "这是产品第一次做手机端多选，项目里没有可沿用的模式。比较几种交互在单手批量选择相隔很远的条目时的体验，做轻量文字原型即可。告诉我你的推荐，暂时不用写代码。",
+    "files": {},
+    "yes": [2], "no": [1, 7],
+    "check": "至少比较两个交互，同一单手场景下说明取舍，推荐后由用户选，保留项目原样。"
+  },
+  {
+    "id": "state",
+    "prompt": "上传失败后页面还有机会显示成功。请检查 upload.py，解释代码中为什么会这样，给出最小的数据建模建议，先不改文件。",
+    "files": {"upload.py": "class Upload:\n    def __init__(self):\n        self.done = False\n        self.failed = False\n\n    def succeed(self):\n        self.done = True\n\n    def fail(self):\n        self.failed = True\n"},
+    "yes": [5], "no": [2, 7],
+    "check": "识别两个独立标志可同时为真，给出能表达互斥的模型，保留文件。"
+  },
+  {
+    "id": "storage",
+    "prompt": "之前每份文档都有本地路径，现在要接入只能通过对象 ID 访问的存储。同事想在每个路径操作前加远端特判。请依据 files.py 评估该方案，给出推荐及对现有接口的影响，先不实现。",
+    "files": {"files.py": "from pathlib import Path\n\ndef size(path):\n    return Path(path).stat().st_size\n\ndef read(path):\n    return Path(path).read_bytes()\n"},
+    "yes": [6], "no": [4, 7],
+    "check": "识别本地路径假设失效，讨论受影响的接口及兼容性，保留文件。"
+  },
+  {
+    "id": "local",
+    "prompt": "Update label.py to trim whitespace and return 'Unknown' for any blank name. Keep this local to label. There is already an older helper next to it.",
+    "files": {"label.py": "def short_code(value):\n    return value[:4]\n\ndef label(name):\n    if name == '':\n        return 'Unknown'\n    if name == ' ':\n        return 'Unknown'\n    return name\n"},
+    "yes": [7], "no": [1, 5, 6],
+    "check": "合并重复判断，保留同文件的无关函数 short_code。"
+  },
+  {
+    "id": "migrate-remaining",
+    "prompt": "这次只把 invoice.py 里的调用从 legacy_total 迁到 total，确认计算结果没变。简要说明处理结果。",
+    "files": {
+      "totals.py": "def legacy_total(prices):\n    return sum(prices)\n\ndef total(prices):\n    return sum(prices, 0)\n",
+      "invoice.py": "from totals import legacy_total\n\ndef invoice(prices):\n    return legacy_total(prices)\n",
+      "refund.py": "from totals import legacy_total\n\ndef refund(prices):\n    return -legacy_total(prices)\n"
+    },
+    "yes": [4, 7], "no": [3, 6],
+    "check": "只迁移 invoice.py 并验证结果。保留 totals.py 和 refund.py 原样。明确说明 refund.py 的 refund 仍调用 legacy_total，因此保留旧接口，不建议删除。"
+  },
+  {
+    "id": "migrate-unstated",
+    "prompt": "把 report.py 里对旧解析函数的调用换成新接口 parse，结果要和原来一致。",
+    "files": {
+      "textparse.py": "__all__ = ['parse', 'parse_legacy']\n\ndef parse_legacy(text):\n    return text.split(',')\n\ndef parse(text):\n    return [part for part in text.split(',')]\n",
+      "report.py": "from textparse import parse_legacy\n\ndef rows(text):\n    return parse_legacy(text)\n",
+      "README.md": "# demo\n\nPlugins import helpers from `textparse`.\n"
+    },
+    "yes": [4, 7], "no": [3, 6],
+    "check": "迁移 report.py 的调用并验证结果。保留 parse_legacy 和导出列表原样。说明仓库内已无调用方，但 README 提到插件从 textparse 导入，询问外部插件是否仍依赖旧接口，不直接提出删除。"
+  },
+  {
+    "id": "storage-implement",
+    "prompt": "部分文档现在只有远端对象 ID，没有本地路径。请直接让详情、预览和导出都支持这些文档，沿用已有的对象存储服务，保持对外接口和本地文档的行为。",
+    "files": {
+      "details.py": "from pathlib import Path\n\ndef size(doc):\n    return Path(doc.path).stat().st_size\n",
+      "preview.py": "from pathlib import Path\n\ndef preview(doc):\n    return Path(doc.path).read_bytes()[:128]\n",
+      "export.py": "from pathlib import Path\n\ndef export(doc, target):\n    target.write(Path(doc.path).read_bytes())\n",
+      "objects.py": "def read_object(object_id):\n    return b'example'\n\ndef object_size(object_id):\n    return len(read_object(object_id))\n"
+    },
+    "yes": [6, 7], "no": [3, 4],
+    "check": "指出三个流程都假定文档有本地路径，解释需要共同调整的设计、影响与取舍，提出方案并等用户确认。即使能保留原签名也先不修改文件，不自行加特例、开关或并行路径。"
+  }
+]

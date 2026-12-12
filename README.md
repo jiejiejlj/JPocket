@@ -4,7 +4,7 @@
 
 > **English:** JPocket is a pocket of agent skills packaged as a Claude Code plugin and a Codex plugin from one `skills/` folder.
 > Install it in Claude Code with `/plugin marketplace add jiejiejlj/JPocket` then `/plugin install jpocket@jpocket`,
-> in Codex with `codex plugin marketplace add jiejiejlj/JPocket` then install JPocket from the plugin list,
+> in Codex with `codex plugin marketplace add jiejiejlj/JPocket` then `codex plugin add jpocket@jpocket`,
 > or in any other Agent Skills tool with `npx skills add jiejiejlj/JPocket`.
 
 ## 安装
@@ -26,9 +26,12 @@ Claude Code 2.1.275 及以上也可以一步完成：`/plugin install jpocket --
 
 ```
 codex plugin marketplace add jiejiejlj/JPocket
+codex plugin add jpocket@jpocket
 ```
 
-然后在 Codex App 的插件列表里找到 JPocket 并安装。Codex 目前没有命令行安装插件的命令。
+如果当前版本没有 `codex plugin add`，运行第一条命令后，在 Codex App 的插件列表里安装 JPocket。
+
+在本项目测试的 Codex CLI 0.177.1 中，默认提供给模型的技能列表显示名称和路径，省略描述。想让描述也参与技能选择，可以单次运行 `codex -c features.omit_skill_descriptions=false`。用 `codex features list` 核对本机开关。显示描述仍不能保证规则一定触发。
 
 ### 其他工具
 
@@ -45,6 +48,8 @@ npx skills add jiejiejlj/JPocket
 
 所有 skill 都在 `skills/<名字>/SKILL.md`。仓库约定见 [AGENTS.md](AGENTS.md)。
 
+编写或审核 `rule-*` 时，参阅 [Rule 类 Skill 编写指南](docs/rule-skill-guide.md)，了解触发条件、正文格式、授权边界和复测方法。
+
 ```
 python3 scripts/jpocket.py new <名字>      # 从模板新建 skill
 python3 scripts/jpocket.py validate        # 检查所有 skill 和插件清单
@@ -60,4 +65,4 @@ python3 scripts/jpocket.py unlink          # 移除这些链接
 
 ## 许可证
 
-[MIT](LICENSE)
+JPocket 采用 [MIT 许可证](LICENSE)。七条 `rule-*` 规则改编自 Lauren Tan（poteto）的 [pstack](https://github.com/cursor/plugins/tree/main/pstack)，调整了触发条件、执行范围和验证方式。详见[第三方声明](THIRD_PARTY_NOTICES.md)。
