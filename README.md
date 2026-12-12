@@ -46,6 +46,8 @@ npx skills add jiejiejlj/JPocket
 
 所有 skill 都在 `skills/<名字>/SKILL.md`。仓库约定见 [AGENTS.md](AGENTS.md)。
 
+编写或审核 `rule-*` 时，参阅 [Rule 类 Skill 编写指南](docs/rule-skill-guide.md)，了解触发条件、正文格式、授权边界和复测方法。
+
 ```
 python3 scripts/jpocket.py new <名字>      # 从模板新建 skill
 python3 scripts/jpocket.py validate        # 检查所有 skill 和插件清单
