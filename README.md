@@ -31,6 +31,8 @@ codex plugin add jpocket@jpocket
 
 如果当前版本没有 `codex plugin add`，运行第一条命令后，在 Codex App 的插件列表里安装 JPocket。
 
+在本项目测试的 Codex CLI 0.177.1 中，默认提供给模型的技能列表显示名称和路径，省略描述。想让描述也参与技能选择，可以单次运行 `codex -c features.omit_skill_descriptions=false`。用 `codex features list` 核对本机开关。显示描述仍不能保证规则一定触发。
+
 ### 其他工具
 
 ```

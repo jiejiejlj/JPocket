@@ -25,6 +25,8 @@ JPocket 是一个 agent skill 合集，同时是 Claude Code 插件、Codex 插�
      推送到 `main` 或者开 PR 时，CI 也会跑这项检查。
 6. 提交。
 
+编写或审核 `rule-*` 时，参阅 [Rule 类 Skill 编写指南](docs/rule-skill-guide.md)，核对触发条件、正文格式、授权边界和复测方法。
+
 ## 规则
 
 - `name` 必须等于文件夹名，只用小写字母、数字和单个连字符（`^[a-z0-9]+(-[a-z0-9]+)*$`），最多 64 个字符。

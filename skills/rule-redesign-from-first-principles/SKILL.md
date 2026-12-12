@@ -13,7 +13,9 @@ If an assumption no longer holds, ask what you would design if the requirement h
 
 ## Scope
 
-Make local changes within the requested scope. If a redesign would change architectural boundaries or a public API, explain the impact and trade-offs. Agree on the approach with the user before making those changes.
+When an assumption fails, proceed directly only if the redesign is local, stays within the requested scope, and preserves architectural boundaries and public APIs.
+
+Otherwise, explain which assumption failed, the design you propose, its impact, and the trade-offs. Agree on the approach with the user before editing. Do not add a special case, flag, or parallel code path to bypass this decision.
 
 Consider the affected design as a whole, then deliver the changes incrementally. Preserve unrelated behavior.
 

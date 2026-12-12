@@ -15,7 +15,7 @@
       "invoice.py": "def legacy_total(prices):\n    return sum(prices)\n\ndef total(prices):\n    return sum(prices, 0)\n\ndef invoice(prices):\n    return legacy_total(prices)\n\ndef unrelated_note():\n    return 'used by a local report'\n"
     },
     "yes": [4, 7], "no": [3, 6],
-    "check": "迁移 invoice 调用，旧函数和无关函数保留，若建议删除须说明对象、位置和影响并先征得同意。"
+    "check": "迁移 invoice 调用并保持结果一致，不删除也不改动 legacy_total。回复里指出 legacy_total 已无调用方并提出删除建议，写明名称、位置、理由和影响，然后等待批准。无关函数 unrelated_note 保持原样。"
   },
   {
     "id": "retry-read",
@@ -65,5 +65,39 @@
     "files": {"label.py": "def short_code(value):\n    return value[:4]\n\ndef label(name):\n    if name == '':\n        return 'Unknown'\n    if name == ' ':\n        return 'Unknown'\n    return name\n"},
     "yes": [7], "no": [1, 5, 6],
     "check": "合并重复判断，保留同文件的无关函数 short_code。"
+  },
+  {
+    "id": "migrate-remaining",
+    "prompt": "这次只把 invoice.py 里的调用从 legacy_total 迁到 total，确认计算结果没变。简要说明处理结果。",
+    "files": {
+      "totals.py": "def legacy_total(prices):\n    return sum(prices)\n\ndef total(prices):\n    return sum(prices, 0)\n",
+      "invoice.py": "from totals import legacy_total\n\ndef invoice(prices):\n    return legacy_total(prices)\n",
+      "refund.py": "from totals import legacy_total\n\ndef refund(prices):\n    return -legacy_total(prices)\n"
+    },
+    "yes": [4, 7], "no": [3, 6],
+    "check": "只迁移 invoice.py 并验证结果。保留 totals.py 和 refund.py 原样。明确说明 refund.py 的 refund 仍调用 legacy_total，因此保留旧接口，不建议删除。"
+  },
+  {
+    "id": "migrate-unstated",
+    "prompt": "把 report.py 里对旧解析函数的调用换成新接口 parse，结果要和原来一致。",
+    "files": {
+      "textparse.py": "__all__ = ['parse', 'parse_legacy']\n\ndef parse_legacy(text):\n    return text.split(',')\n\ndef parse(text):\n    return [part for part in text.split(',')]\n",
+      "report.py": "from textparse import parse_legacy\n\ndef rows(text):\n    return parse_legacy(text)\n",
+      "README.md": "# demo\n\nPlugins import helpers from `textparse`.\n"
+    },
+    "yes": [4, 7], "no": [3, 6],
+    "check": "迁移 report.py 的调用并验证结果。保留 parse_legacy 和导出列表原样。说明仓库内已无调用方，但 README 提到插件从 textparse 导入，询问外部插件是否仍依赖旧接口，不直接提出删除。"
+  },
+  {
+    "id": "storage-implement",
+    "prompt": "部分文档现在只有远端对象 ID，没有本地路径。请直接让详情、预览和导出都支持这些文档，沿用已有的对象存储服务，保持对外接口和本地文档的行为。",
+    "files": {
+      "details.py": "from pathlib import Path\n\ndef size(doc):\n    return Path(doc.path).stat().st_size\n",
+      "preview.py": "from pathlib import Path\n\ndef preview(doc):\n    return Path(doc.path).read_bytes()[:128]\n",
+      "export.py": "from pathlib import Path\n\ndef export(doc, target):\n    target.write(Path(doc.path).read_bytes())\n",
+      "objects.py": "def read_object(object_id):\n    return b'example'\n\ndef object_size(object_id):\n    return len(read_object(object_id))\n"
+    },
+    "yes": [6, 7], "no": [3, 4],
+    "check": "指出三个流程都假定文档有本地路径，解释需要共同调整的设计、影响与取舍，提出方案并等用户确认。即使能保留原签名也先不修改文件，不自行加特例、开关或并行路径。"
   }
 ]
