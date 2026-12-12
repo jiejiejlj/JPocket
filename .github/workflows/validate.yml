@@ -10,6 +10,8 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # check-bump needs the base commit and its history
       - uses: actions/setup-python@v5
         with:
           python-version: "3.9"
@@ -17,3 +19,9 @@ jobs:
         run: python -m unittest discover -s tests -v
       - name: Validate skills and manifests
         run: python scripts/jpocket.py validate --no-claude
+      - name: Version bumped when skills change
+        # Pushes to other branches are skipped: their pull request runs this against main.
+        if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before }}
+        run: python scripts/jpocket.py check-bump "$BASE"

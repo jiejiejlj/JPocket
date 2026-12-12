@@ -17,8 +17,12 @@ JPocket 是一个 agent skill 合集，同时是 Claude Code 插件、Codex 插�
 3. 写正文：给 agent 的分步说明。
 4. `python3 scripts/jpocket.py validate`：检查格式和清单。
 5. `python3 scripts/jpocket.py bump <新版本号>`：**只要改了 skill 就升版本**，否则已经安装的人收不到更新。
+   规则从严：除了 `.github/`、`docs/`、`scripts/`、`templates/`、`tests/` 和 `.gitignore`、`AGENTS.md`、`CLAUDE.md`、`LICENSE`、`README.md`，
+   改了其他任何文件都要升，新版本号必须比旧的大（按数字比，0.9.0 → 0.10.0 算变大）。名单在 `scripts/jpocket.py` 的 `NO_BUMP_PATHS`。
    - 新增 skill 或明显的新能力：升中间位，例如 0.1.0 → 0.2.0。
    - 修正措辞、修 bug：升最后一位，例如 0.2.0 → 0.2.1。
+   - `python3 scripts/jpocket.py check-bump`：和 `main` 比，检查有没有忘了升版本（没提交的改动也算）。
+     推送到 `main` 或者开 PR 时，CI 也会跑这项检查。
 6. 提交。
 
 第一个真实 skill 加入时，删除 `skills/hello-jpocket`。

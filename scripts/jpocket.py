@@ -259,6 +259,92 @@ def bump(root: Path, version: str) -> None:
         path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
+# --- version bump check --------------------------------------------------------
+
+# Changes here never reach installed users, so they need no version bump.
+# Everything else does (strict by default, so new plugin parts are covered).
+# A trailing "/" means the whole folder.
+NO_BUMP_PATHS = (
+    ".github/", "docs/", "scripts/", "templates/", "tests/",
+    ".gitignore", "AGENTS.md", "CLAUDE.md", "LICENSE", "README.md",
+)
+
+def _git(root: Path, *args: str) -> str:
+    """Run git in `root` and return its stdout; raise ValueError with git's message on failure."""
+    try:
+        proc = subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True)
+    except OSError as exc:
+        raise ValueError(f"cannot run git ({exc})") from exc
+    if proc.returncode != 0:
+        raise ValueError(f"git {' '.join(args)}: {proc.stderr.strip() or 'failed'}")
+    return proc.stdout
+
+
+def _version_from_json(text: str) -> str | None:
+    try:
+        data = json.loads(text)
+    except ValueError:
+        return None
+    version = data.get("version") if isinstance(data, dict) else None
+    return version if isinstance(version, str) else None
+
+
+def merge_base(root: Path, base: str) -> str:
+    """The commit where HEAD's history split from `base` (a branch, tag or commit)."""
+    return _git(root, "merge-base", base, "HEAD").strip()
+
+
+def version_at(root: Path, ref: str) -> str | None:
+    """The plugin version committed at `ref`, or None if that commit has no usable manifest."""
+    path = VERSION_FILES[0]
+    if not _git(root, "ls-tree", "--name-only", ref, "--", path).strip():
+        return None
+    return _version_from_json(_git(root, "show", f"{ref}:{path}"))
+
+
+def changed_files(root: Path, since: str) -> list[str]:
+    """Repo-relative paths that differ from commit `since`, sorted.
+
+    Includes uncommitted and untracked files, so it can run before you commit;
+    a rename lists both the old and the new path.
+    """
+    tracked = _git(root, "diff", "--name-only", "--no-renames", "-z", since).split("\0")
+    untracked = _git(root, "ls-files", "--others", "--exclude-standard", "-z").split("\0")
+    return sorted({p for p in tracked + untracked if p})
+
+
+def bump_problem(changed: list[str], old_version: str | None, new_version: str | None) -> str | None:
+    """Decide whether this set of changes needed a version bump that did not happen.
+
+    changed:     repo-relative paths (sorted, "/"-separated) that differ from the base.
+    old_version: the plugin version at the base, or None if the base had none.
+    new_version: the plugin version now, or None if it is missing.
+    Returns None when all is well, otherwise a one-line message telling the
+    person what to do (for example, to run `python3 scripts/jpocket.py bump`).
+    """
+    # Strict: every path counts unless it is on the dev-only list.
+    relevant = [p for p in changed if not any(p == x or (x.endswith("/") and p.startswith(x)) for x in NO_BUMP_PATHS)]
+    if not relevant or old_version is None:  # nothing users see changed, or first release
+        return None
+    if not (new_version and SEMVER_RE.fullmatch(new_version) and SEMVER_RE.fullmatch(old_version)):
+        return f"cannot compare versions {old_version!r} and {new_version!r}; both must look like 1.2.3"
+    if tuple(map(int, new_version.split("."))) > tuple(map(int, old_version.split("."))):
+        return None
+    more = f" and {len(relevant) - 1} more" if len(relevant) > 1 else ""
+    return (f"{relevant[0]}{more} changed but the version did not go up ({old_version} → {new_version}); "
+            "run: python3 scripts/jpocket.py bump <higher version>")
+
+
+def check_bump(root: Path, base: str) -> str | None:
+    """Compare the working tree with where HEAD split from `base`, and return bump_problem's verdict."""
+    since = merge_base(root, base)
+    try:
+        current = (root / VERSION_FILES[0]).read_text(encoding="utf-8")
+    except OSError:
+        current = ""
+    return bump_problem(changed_files(root, since), version_at(root, since), _version_from_json(current))
+
+
 # --- link / unlink -----------------------------------------------------------
 
 DEFAULT_TARGETS = [Path.home() / ".claude" / "skills", Path.home() / ".agents" / "skills"]
@@ -341,6 +427,8 @@ def main(argv: list[str] | None = None, root: Path = REPO_ROOT, targets: list[Pa
     p_new.add_argument("name")
     p_bump = sub.add_parser("bump", help="set the plugin version in every manifest")
     p_bump.add_argument("version")
+    p_check = sub.add_parser("check-bump", help="fail if this branch changed skills without bumping the version")
+    p_check.add_argument("base", nargs="?", default="main", help="branch, tag or commit to compare with (default: main)")
     sub.add_parser("link", help="symlink every skill into ~/.claude/skills and ~/.agents/skills")
     sub.add_parser("unlink", help="remove symlinks that point into this repo's skills/")
     args = parser.parse_args(argv)
@@ -374,6 +462,17 @@ def main(argv: list[str] | None = None, root: Path = REPO_ROOT, targets: list[Pa
         if args.command == "bump":
             bump(root, args.version)
             print(f"version set to {args.version} in {', '.join(VERSION_FILES)}")
+            return 0
+        if args.command == "check-bump":
+            # GitHub passes 40 zeros as the "before" commit on a branch's first push.
+            if re.fullmatch(r"0+", args.base):
+                print("skip: no earlier commit to compare with")
+                return 0
+            problem = check_bump(root, args.base)
+            if problem:
+                print(f"error: {problem}", file=sys.stderr)
+                return 1
+            print(f"ok: version check passed against {args.base}")
             return 0
     except ValueError as exc:
         print(f"error: {exc}", file=sys.stderr)

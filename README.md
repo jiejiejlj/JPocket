@@ -49,6 +49,7 @@ npx skills add jiejiejlj/JPocket
 python3 scripts/jpocket.py new <名字>      # 从模板新建 skill
 python3 scripts/jpocket.py validate        # 检查所有 skill 和插件清单
 python3 scripts/jpocket.py bump <版本号>    # 同时修改两个 plugin.json 的版本号
+python3 scripts/jpocket.py check-bump      # 和 main 比，检查改了 skill 有没有升版本
 python3 scripts/jpocket.py link            # 把 skill 软链接到 ~/.claude/skills 和 ~/.agents/skills
 python3 scripts/jpocket.py unlink          # 移除这些链接
 ```

@@ -4,11 +4,13 @@ import io
 import json
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 
@@ -451,6 +453,165 @@ class LinkTest(TempDirTestCase):
         self.assertEqual(list(self.t1.iterdir()), [])
         (self.t1 / "foo").mkdir()
         self.assertEqual(run_main(["link"], root=self.root, targets=[self.t1]), 1)
+
+
+# Git runs isolated from the developer's own config (signing, hooks, identity).
+GIT_ENV = dict(
+    os.environ,
+    GIT_CONFIG_GLOBAL=os.devnull,
+    GIT_CONFIG_NOSYSTEM="1",
+    GIT_AUTHOR_NAME="t",
+    GIT_AUTHOR_EMAIL="t@example.invalid",
+    GIT_COMMITTER_NAME="t",
+    GIT_COMMITTER_EMAIL="t@example.invalid",
+)
+
+
+def git(root: Path, *args: str) -> str:
+    proc = subprocess.run(
+        ["git", "-C", str(root), *args], check=True, capture_output=True, text=True, env=GIT_ENV
+    )
+    return proc.stdout.strip()
+
+
+class GitRepoTestCase(TempDirTestCase):
+    """A git repo on `main` with one commit: manifests at 0.1.0 and skill `a`."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.root = make_repo(self.tmp, {"a": skill_md("a")})
+        git(self.root, "init", "-q", "-b", "main")
+        git(self.root, "add", "-A")
+        git(self.root, "commit", "-q", "-m", "base")
+
+    def commit_all(self, message: str) -> None:
+        git(self.root, "add", "-A")
+        git(self.root, "commit", "-q", "-m", message)
+
+
+class GitHelpersTest(GitRepoTestCase):
+    def test_version_at_reads_the_committed_manifest(self):
+        jpocket.bump(self.root, "0.2.0")  # working tree only
+        self.assertEqual(jpocket.version_at(self.root, "HEAD"), "0.1.0")
+
+    def test_version_at_is_none_when_manifest_is_missing_at_ref(self):
+        (self.root / ".claude-plugin/plugin.json").unlink()
+        self.commit_all("drop manifest")
+        self.assertIsNone(jpocket.version_at(self.root, "HEAD"))
+        self.assertEqual(jpocket.version_at(self.root, "HEAD~1"), "0.1.0")
+
+    def test_changed_files_since_merge_base(self):
+        git(self.root, "checkout", "-q", "-b", "feature")
+        (self.root / "skills/a/SKILL.md").write_text(skill_md("a", "Changed. Use when testing."), encoding="utf-8")
+        self.commit_all("change a")
+        git(self.root, "checkout", "-q", "main")
+        (self.root / "README.md").write_text("main moved on\n", encoding="utf-8")
+        self.commit_all("main only")
+        git(self.root, "checkout", "-q", "feature")
+        jpocket.bump(self.root, "0.2.0")  # uncommitted
+        self.write_skill("b", skill_md("b"))  # untracked
+        base = jpocket.merge_base(self.root, "main")
+        self.assertEqual(
+            jpocket.changed_files(self.root, base),
+            [".claude-plugin/plugin.json", "plugin.json", "skills/a/SKILL.md", "skills/b/SKILL.md"],
+        )
+
+    def test_changed_files_lists_both_sides_of_a_rename(self):
+        base = git(self.root, "rev-parse", "HEAD")
+        git(self.root, "mv", "skills/a", "skills/c")
+        self.commit_all("rename")
+        self.assertEqual(jpocket.changed_files(self.root, base), ["skills/a/SKILL.md", "skills/c/SKILL.md"])
+
+    def test_merge_base_rejects_unknown_ref(self):
+        with self.assertRaises(ValueError):
+            jpocket.merge_base(self.root, "no-such-branch")
+
+
+class CheckBumpTest(GitRepoTestCase):
+    """The plumbing around bump_problem; the rule itself is replaced by a mock here."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        git(self.root, "checkout", "-q", "-b", "feature")
+        (self.root / "skills/a/SKILL.md").write_text(skill_md("a", "Changed. Use when testing."), encoding="utf-8")
+        jpocket.bump(self.root, "0.2.0")
+        self.commit_all("change a and bump")
+
+    def test_check_bump_feeds_changes_and_versions_to_the_rule(self):
+        with mock.patch.object(jpocket, "bump_problem", return_value=None) as rule:
+            self.assertIsNone(jpocket.check_bump(self.root, "main"))
+        rule.assert_called_once_with(
+            [".claude-plugin/plugin.json", "plugin.json", "skills/a/SKILL.md"], "0.1.0", "0.2.0"
+        )
+
+    def test_main_check_bump_fails_with_the_rule_message(self):
+        err = io.StringIO()
+        with mock.patch.object(jpocket, "bump_problem", return_value="forgot to bump"):
+            with redirect_stdout(io.StringIO()), redirect_stderr(err):
+                code = jpocket.main(["check-bump", "main"], root=self.root)
+        self.assertEqual(code, 1)
+        self.assertIn("forgot to bump", err.getvalue())
+
+    def test_main_check_bump_passes_when_rule_is_happy(self):
+        with mock.patch.object(jpocket, "bump_problem", return_value=None):
+            self.assertEqual(run_main(["check-bump", "main"], root=self.root), 0)
+
+    def test_main_check_bump_skips_all_zero_base(self):
+        # GitHub sends 40 zeros as github.event.before on a branch's first push.
+        with mock.patch.object(jpocket, "bump_problem") as rule:
+            self.assertEqual(run_main(["check-bump", "0" * 40], root=self.root), 0)
+        rule.assert_not_called()
+
+    def test_main_check_bump_end_to_end(self):
+        self.assertEqual(run_main(["check-bump", "main"], root=self.root), 0)  # 0.1.0 → 0.2.0
+        (self.root / "skills/a/SKILL.md").write_text(skill_md("a", "Again. Use when testing."), encoding="utf-8")
+        self.assertEqual(run_main(["check-bump", "HEAD"], root=self.root), 1)  # still 0.2.0
+
+    def test_main_check_bump_fails_on_unknown_base(self):
+        self.assertEqual(run_main(["check-bump", "no-such-branch"], root=self.root), 1)
+
+
+class BumpProblemTest(unittest.TestCase):
+    """The rule you write in scripts/jpocket.py. Two cases everyone agrees on;
+    add one test per decision you make (see the TODO in bump_problem)."""
+
+    def test_skill_change_without_bump_is_a_problem(self):
+        self.assertIsInstance(jpocket.bump_problem(["skills/a/SKILL.md"], "0.1.0", "0.1.0"), str)
+
+    def test_unrelated_change_needs_no_bump(self):
+        self.assertIsNone(jpocket.bump_problem(["README.md"], "0.1.0", "0.1.0"))
+
+    # Decision 1: strict. Anything outside the dev-only list needs a bump.
+    def test_unlisted_paths_need_a_bump_by_default(self):
+        for path in ["hooks/hooks.json", ".claude-plugin/plugin.json", ".agents/plugins/marketplace.json"]:
+            with self.subTest(path=path):
+                self.assertIsInstance(jpocket.bump_problem([path], "0.1.0", "0.1.0"), str)
+
+    def test_dev_only_paths_need_no_bump(self):
+        dev_only = [
+            ".github/workflows/validate.yml", ".gitignore", "AGENTS.md", "CLAUDE.md", "LICENSE",
+            "docs/superpowers/plans/p.md", "scripts/jpocket.py", "templates/SKILL.md.tmpl",
+            "tests/test_jpocket.py",
+        ]
+        self.assertIsNone(jpocket.bump_problem(dev_only, "0.1.0", "0.1.0"))
+
+    def test_dev_only_folders_match_whole_names_only(self):
+        self.assertIsInstance(jpocket.bump_problem(["testsuite/x.md"], "0.1.0", "0.1.0"), str)
+
+    # Decision 2: the version must go up, compared as numbers.
+    def test_version_must_go_up(self):
+        self.assertIsNone(jpocket.bump_problem(["skills/a/SKILL.md"], "0.1.0", "0.1.1"))
+        self.assertIsInstance(jpocket.bump_problem(["skills/a/SKILL.md"], "0.2.0", "0.1.9"), str)
+
+    def test_versions_compare_as_numbers(self):
+        self.assertIsNone(jpocket.bump_problem(["skills/a/SKILL.md"], "0.9.0", "0.10.0"))
+
+    def test_unparseable_new_version_is_a_problem(self):
+        self.assertIsInstance(jpocket.bump_problem(["skills/a/SKILL.md"], "0.1.0", "abc"), str)
+
+    # Decision 3: a base without a version is the first release; nothing to compare with.
+    def test_first_release_has_nothing_to_compare(self):
+        self.assertIsNone(jpocket.bump_problem(["skills/a/SKILL.md"], None, "0.1.0"))
 
 
 if __name__ == "__main__":
