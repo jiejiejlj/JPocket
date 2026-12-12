@@ -1,6 +1,6 @@
 ---
 name: rule-model-the-domain
-description: "Apply when writing stateful logic, or when code branches a lot or repeats a shape assumption across files."
+description: "Apply when adding a status or flag that depends on existing state, when some state combinations are invalid, or when files repeat the same branches or assumptions about data shape. Express those constraints in the data model."
 ---
 
 # Model the Domain

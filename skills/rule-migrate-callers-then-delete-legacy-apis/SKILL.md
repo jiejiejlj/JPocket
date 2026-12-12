@@ -1,6 +1,6 @@
 ---
 name: rule-migrate-callers-then-delete-legacy-apis
-description: "Apply when introducing a new internal API while old callers still exist. Migrate callers and delete the old API in the same wave instead of preserving compatibility layers."
+description: "Apply when replacing an internal API or considering a compatibility shim for it. Check who depends on it. If all callers can migrate together and no external client needs the old contract, migrate them and delete the old API in one change."
 ---
 
 # Migrate Callers Then Delete Legacy APIs

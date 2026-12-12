@@ -1,6 +1,6 @@
 ---
 name: rule-subtract-before-you-add
-description: "Apply when sequencing an addition, refactor, or rewrite. Remove dead code, redundant validators, and stub references first, then build on the simpler base."
+description: "Apply when adding features, refactoring, rewriting, or extending existing code or prompts. Before adding complexity, check what can be removed, simplified, or combined within the scope of the change."
 ---
 
 # Subtract Before You Add

@@ -1,6 +1,6 @@
 ---
 name: rule-redesign-from-first-principles
-description: "Apply when a new requirement changes an assumption the existing design was built on, rather than fitting inside it. Redesign as if the requirement had been there from the start, instead of bolting it on."
+description: "Apply when a requirement challenges an existing design assumption or would introduce a special case, flag, or parallel code path. If the assumption no longer holds, rethink the affected design as if the requirement had been there from the start."
 ---
 
 # Redesign From First Principles

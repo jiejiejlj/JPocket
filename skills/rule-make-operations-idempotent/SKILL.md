@@ -1,6 +1,6 @@
 ---
 name: rule-make-operations-idempotent
-description: "Apply when designing commands, lifecycle steps, or processing loops that run amid crashes, restarts, and retries. Converge to the same end state regardless of partial prior runs."
+description: "Apply when implementing or fixing a state-changing command, job, or event handler that may run twice or restart after partial failure. Make retries converge without duplicate effects."
 ---
 
 # Make Operations Idempotent

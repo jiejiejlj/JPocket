@@ -1,6 +1,6 @@
 ---
 name: rule-exhaust-the-design-space
-description: "Apply when facing a novel UI interaction or architectural decision with no precedent in the codebase. Build 2-3 competing prototypes and compare side by side before committing."
+description: "Apply when a UI interaction or architecture decision is still open and the project has no established pattern to follow. Compare distinct prototypes before choosing."
 ---
 
 # Exhaust the Design Space
