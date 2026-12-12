@@ -5,14 +5,17 @@ description: "Apply when a UI interaction or architecture decision is still open
 
 # Exhaust the Design Space
 
-When a decision has no precedent in the codebase, do not commit to the first design that works. Build 2-3 prototypes that differ in approach, not in detail, and compare them side by side before choosing.
+Compare distinct approaches while the decision is still open. Follow the user's chosen design or an established project pattern unless the task calls for revisiting it.
 
-- Build each prototype only far enough to judge the decision: the core interaction or the key interface, not the polish.
-- Name the criteria before building (for example: simplicity, how it handles the hardest case, how it extends), then run every prototype through the same scenario.
-- Keep the winner, delete the rest, and write down in one line why the winner won.
+## Compare alternatives
 
-It also applies to product design decisions where user experience depends on feel, not logic.
+Choose the criteria and a representative hard case up front. By default, prototype 2–3 genuinely different approaches. Use the smallest experiment that reveals the trade-off. An interface sketch, a rough interaction, or a focused benchmark may be enough.
 
-If the codebase already has a pattern for this kind of decision, follow it instead; this rule is for the first time.
+Try each approach on the same case and compare the results side by side. Stop once you can explain which trade-off matters.
 
-The sign that you skipped this: the design is whatever the first working version happened to be.
+## Make the decision
+
+- **Architecture and performance.** Choose the approach that best meets the criteria. Base performance decisions on measurements under the same workload.
+- **UI and product experience.** Show the alternatives, explain the trade-offs, and recommend one. Wait for the user to choose unless they explicitly delegated the decision to you.
+
+Once the choice is made, state the deciding factor in one sentence. Remove only temporary prototypes you created for this comparison, keeping the selected work and any alternatives the user wants to retain.
