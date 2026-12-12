@@ -29,7 +29,7 @@ disable-model-invocation: true
 
 ## 2. 在授权范围内实施检查，整理删减候选项
 
-在对任何文字做消融之前，先应用 skill `ombrepowersave-principle-encode-lessons-in-structure`。
+在对任何文字做消融之前，先应用 skill `rule-encode-lessons-in-structure`。
 
 1. 核对代码、类型、package scripts、linter 和编译器检查。把仅复述现有实现或检查的陈述列为删减候选项。
 2. 把其余可强制执行的规则转化为类型、类型化 API、能指出替代做法的 lint 或测试。验证真实违例会失败、合法情况能通过。仅将检查能完全替代的文字列为候选项，保留仍有用的原因、例外和操作说明。
