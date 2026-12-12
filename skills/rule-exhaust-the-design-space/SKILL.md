@@ -15,7 +15,7 @@ Try each approach on the same case and compare the results side by side. Stop on
 
 ## Make the decision
 
-- **Architecture and performance.** Choose the approach that best meets the criteria. Base performance decisions on measurements under the same workload.
+- **Architecture and performance.** Choose within the agreed scope. Base performance decisions on measurements under the same workload. If the choice changes module boundaries or a public API, discuss the impact and agree on the approach with the user before implementation.
 - **UI and product experience.** Show the alternatives, explain the trade-offs, and recommend one. Wait for the user to choose unless they explicitly delegated the decision to you.
 
-Once the choice is made, state the deciding factor in one sentence. Remove only temporary prototypes you created for this comparison, keeping the selected work and any alternatives the user wants to retain.
+Once the choice is made, state the deciding factor in one sentence. Clean up only your own disposable experiments in scratch space. Keep requested alternatives and obtain approval before deleting project files.
