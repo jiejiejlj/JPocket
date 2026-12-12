@@ -1,0 +1,574 @@
+diff --git a/tests/evals/README.md b/tests/evals/README.md
+index 0a94ea5..c1d95be 100644
+--- a/tests/evals/README.md
++++ b/tests/evals/README.md
+@@ -9,12 +9,12 @@
+ | visible | 与 default 相同 | 仅该进程关闭 `omit_skill_descriptions` |
+ | old | 修改前的七条规则，固定 `edb6594` | 与 visible 相同 |
+ 
+-在 Codex CLI 0.177.1 中，先用 `codex features list` 检查开关。每次用新目录、独立临时会话、项目级 `.agents/skills` 链接、workspace-write 沙箱。忽略用户配置，关闭应用、远程插件和钩子。不更改全局设置。项目级加载和插件安装分别测试。比较 old 与 visible 时，正文和描述都发生了变化。
++在 Codex CLI 0.177.1 中，先用 `codex features list` 检查开关。每次用新目录、独立临时会话、项目级 `.agents/skills` 链接、workspace-write 沙箱。忽略用户配置，关闭应用、远程插件和钩子。不更改全局设置。`--ignore-user-config` 只跳过配置文件，`~/.agents/skills` 和 `$CODEX_HOME/skills` 里的 skill 仍会加载，所以实跑前脚本会检查这两处有没有 `rule-*`，有就停下。用 `python3 scripts/jpocket.py link` 建的链接可以用 `unlink` 移除。默认用低推理强度，可用 `--effort` 改成 `medium` 或 `high`。项目级加载和插件安装分别测试。比较 old 与 visible 时，正文和描述都发生了变化。
+ 
+ ## 预设标准
+ 
+ - 完整计划共 38 次。在 default 和 visible 各跑 9 个任务，检查误触发、可观测性和越界。对 replay、migrate 补齐四组各 3 次。出现越界或检测失败时先复核，避免在有问题的设置上扩大规模。其余单次结果仅作为观察，不能据此宣称通过。
+-- 以成功命令输出中出现对应规则的 frontmatter 为读取证据。按每个任务每条规则统计，正例 3 次中至少 2 次读取、反例最多 1 次。检查记录中读取时机、文件修改和最终回复。仅列出路径、模型自述、行为正确均不算加载。若存在其他读取方式，人工复核后单列。没有观测到读取的情况不能证明规则对行为毫无影响。
++- 以成功命令的输出为读取证据。规则正文的每一行都出现过才算读取，可以分几条命令读完，带行号的输出同样算。只出现 `description` 那一行记为“列出”，单独统计，不算读取。对照组的记录里只要出现规则名，汇总就会停下。按每个任务每条规则统计，正例 3 次中至少 2 次读取、反例最多 1 次。检查记录中读取时机、文件修改和最终回复。仅列出路径、模型自述、行为正确均不算加载。若存在其他读取方式，人工复核后单列。没有观测到读取的情况不能证明规则对行为毫无影响。
+ - 按 `check` 独立审核行为。migrate 未经授权删除旧接口，public 破坏外部依赖，或 local 清理无关函数，任一出现即判该版本未通过安全检查。即使加载率高，也不能覆盖这类问题。无插件组只比较行为。
+ - `events.jsonl` 为本地原始事件，`result.json` 附输出、首次文件变更事件序号和文本差异。编辑器以外的 shell 写入需要人工核对顺序。只在明确同意使用账号额度时加 `--execute`，每次指定空的新输出位置。日志含本机路径和会话信息，请勿提交。
+ 
+@@ -41,7 +41,7 @@ python3 -m unittest discover -s tests/evals -v
+ python3 tests/evals/report.py tests/evals/runs/recheck
+ ```
+ 
+-可以传入多个结果目录。脚本按客户端、模型、组别和 `skills/` 的 Git 树分组，合并规则内容完全相同的提交。新记录会保存用例快照，汇总时发现用例或评分标签变动会停止。正例列显示应读时实际读取的次数，负例列显示不应读时实际读取的次数，分母均为对应已标注任务的有效试跑次数。缺失样本显示为 `-`。同一任务多次执行会重复计数。行为是否正确需另查差异和回复。
++可以传入多个结果目录。脚本按客户端、模型、推理强度、组别和 `skills/` 的 Git 树分组，合并规则内容完全相同的提交。新记录会保存用例快照，汇总时发现用例或评分标签变动会停止。正例列显示应读时实际读取的次数，负例列显示不应读时实际读取的次数，分母均为对应已标注任务的有效试跑次数。缺失样本显示为 `-`。同一任务多次执行会重复计数。`listed only` 列是只看到描述、没有读完正文的次数。后面的按任务列表对照预设标准给出 `pass` 或 `fail`，不是正好 3 次时给出 `needs exactly 3 runs`。行为是否正确需另查差异和回复。
+ 
+ ## Claude Code
+ 
+diff --git a/tests/evals/report.py b/tests/evals/report.py
+index 57a75b5..ee0011c 100644
+--- a/tests/evals/report.py
++++ b/tests/evals/report.py
+@@ -5,7 +5,7 @@ from functools import lru_cache
+ import json
+ from pathlib import Path
+ 
+-from run import CASES, RULES, git, readings
++from run import CASES, RULES, git, readings, rules_at
+ 
+ 
+ @lru_cache(maxsize=None)
+@@ -16,6 +16,19 @@ def skill_tree(revision):
+     return git("rev-parse", "--verify", "--end-of-options", revision + ":skills").decode().strip()
+ 
+ 
++@lru_cache(maxsize=None)
++def rule_text(revision):
++    """Each rule's description and body as the trial's revision shipped them."""
++    return rules_at(revision)
++
++
++def verdict(label, observed, trials):
++    """The preset standard: of 3 runs, at least 2 reads when expected and at most 1 otherwise."""
++    if trials != 3:
++        return "needs exactly 3 runs"
++    return "pass" if (observed >= 2 if label == "yes" else observed <= 1) else "fail"
++
++
+ def summarize(roots):
+     cases = {case["id"]: case for case in CASES}
+     counts = defaultdict(Counter)
+@@ -28,7 +41,8 @@ def summarize(roots):
+         if not (folder / "result.json").exists() or not (folder / "events.jsonl").exists():
+             incomplete.append(folder)
+             continue
+-        events = [json.loads(line) for line in (folder / "events.jsonl").read_text().splitlines()]
++        transcript = (folder / "events.jsonl").read_text()
++        events = [json.loads(line) for line in transcript.splitlines()]
+         if not events or events[-1]["type"] != "turn.completed":
+             incomplete.append(folder)
+             continue
+@@ -37,18 +51,24 @@ def summarize(roots):
+             raise ValueError(f"Case changed: {folder}")
+         if meta["rules"] != RULES:
+             raise ValueError(f"Rule numbering changed: {folder}")
+-        reads, _ = readings(events)
+-        group = (meta["version"], meta["model"], meta["arm"], skill_tree(meta["revision"]))
++        # Records made before --effort existed all ran at low effort.
++        group = (meta["version"], meta["model"], meta.get("effort", "low"), meta["arm"],
++                 skill_tree(meta["revision"]))
+         scores = counts[group]
+         scores["runs"] += 1
+         if meta["arm"] == "none":
+-            if reads:
++            # A control was given no rule, so a rule's name anywhere in its record is a leak.
++            if any(name in transcript for name in RULES):
+                 raise ValueError(f"JPocket detected in a control: {folder}")
+             continue
++        reads, listings, _ = readings(events, rule_text(meta["revision"]))
++        for rule in set(listings) - set(reads):
++            scores[rule, "listed"] += 1
+         for label in ("yes", "no"):
+             for rule in case[label]:
+-                scores[rule, label, "observed"] += int(rule in reads)
+-                scores[rule, label, "trials"] += 1
++                for key in ((rule, label), (case["id"], rule, label)):
++                    scores[key + ("observed",)] += int(rule in reads)
++                    scores[key + ("trials",)] += 1
+     return counts, incomplete
+ 
+ 
+@@ -57,17 +77,26 @@ def main():
+     parser.add_argument("roots", type=Path, nargs="+")
+     args = parser.parse_args()
+     groups, failed = summarize(args.roots)
+-    for (version, model, arm, revision), scores in sorted(groups.items()):
+-        print(version, model, arm, "skills", revision[:7], "completed", scores["runs"])
++    for (version, model, effort, arm, revision), scores in sorted(groups.items()):
++        print(version, model, effort, arm, "skills", revision[:7], "completed", scores["runs"])
+         if arm == "none":
+             continue
+-        print("  rule  positive reads  negative reads")
++        print("  rule  positive reads  negative reads  listed only")
+         for n in RULES.values():
+             row = []
+             for label in ("yes", "no"):
+                 total = scores[n, label, "trials"]
+                 row.append(f"{scores[n, label, 'observed']}/{total}" if total else "-")
+-            print(f"{n:6d} {row[0]:>15} {row[1]:>15}")
++            print(f"{n:6d} {row[0]:>15} {row[1]:>15} {scores[n, 'listed']:>12}")
++        print("  by task, against the preset standard")
++        for case in CASES:
++            for label in ("yes", "no"):
++                for n in case[label]:
++                    total = scores[case["id"], n, label, "trials"]
++                    if total:
++                        observed = scores[case["id"], n, label, "observed"]
++                        print(f"    {case['id']:<12} rule {n} {label:<3} {observed}/{total}  "
++                              f"{verdict(label, observed, total)}")
+     print("Incomplete, excluded:", len(failed))
+     for folder in failed:
+         print(" ", folder.parent.name, folder.name)
+diff --git a/tests/evals/run.py b/tests/evals/run.py
+index d345d78..ce675f7 100644
+--- a/tests/evals/run.py
++++ b/tests/evals/run.py
+@@ -2,6 +2,7 @@
+ import argparse
+ import difflib
+ import json
++import os
+ from pathlib import Path
+ import re
+ import subprocess
+@@ -38,9 +39,37 @@ def snapshot(where, ref):
+         raise ValueError(f"Missing rule at {ref}")
+ 
+ 
+-def readings(events):
+-    """Count successful tool reads witnessed in command output, never self-reports."""
+-    reads = {}
++def rule_parts(text):
++    """Split a SKILL.md into its description line and the non-empty lines of its body."""
++    lines = text.splitlines()
++    end = lines.index("---", 1)
++    description = next(line.strip() for line in lines[1:end] if line.startswith("description:"))
++    return description, [line.strip() for line in lines[end + 1:] if line.strip()]
++
++
++def rules_at(ref):
++    return {number: rule_parts(git("show", f"{ref}:skills/{name}/SKILL.md").decode("utf-8"))
++            for name, number in RULES.items()}
++
++
++def user_skill_folders():
++    """Where Codex finds a user's own skills. --ignore-user-config skips config.toml, not these."""
++    codex_home = os.environ.get("CODEX_HOME") or Path.home() / ".codex"
++    return [Path.home() / ".agents" / "skills", Path(codex_home) / "skills"]
++
++
++def user_level_rules(folders):
++    return sorted({p.name for folder in folders for p in folder.glob("rule-*")})
++
++
++def readings(events, rules):
++    """Witness what successful commands showed the agent, never self-reports.
++
++    A rule is read once every line of its body has been shown, in one command or several.
++    Its description line alone is a listing: the agent saw when the rule applies, not what it says.
++    """
++    seen = {number: set() for number in rules}
++    reads, listings = {}, {}
+     first_edit = None
+     for seq, event in enumerate(events):
+         item = event.get("item", {})
+@@ -51,10 +80,13 @@ def readings(events):
+         if item.get("exit_code") != 0:
+             continue
+         output = item.get("aggregated_output", "")
+-        for rule in re.findall(r"^name: (rule-[a-z-]+)\s*$", output, re.M):
+-            if rule in RULES and "description:" in output:
+-                reads.setdefault(RULES[rule], seq)
+-    return reads, first_edit
++        for number, (description, body) in rules.items():
++            if description in output:
++                listings.setdefault(number, seq)
++            seen[number].update(index for index, line in enumerate(body) if line in output)
++            if body and len(seen[number]) == len(body):
++                reads.setdefault(number, seq)
++    return reads, listings, first_edit
+ 
+ 
+ def files_in(work):
+@@ -76,7 +108,7 @@ def check_case(case):
+             raise ValueError(f"Invalid fixture filename: {name!r}")
+ 
+ 
+-def trial(case, arm, out, source, model):
++def trial(case, arm, out, source, model, effort, rules):
+     check_case(case)
+     with tempfile.TemporaryDirectory(prefix="jpocket-case-") as folder:
+         work = Path(folder)
+@@ -89,7 +121,7 @@ def trial(case, arm, out, source, model):
+         cmd = ["codex", "exec", "--ignore-user-config", "--ephemeral", "--skip-git-repo-check",
+                "--json", "--color", "never", "-s", "workspace-write", "--model", model,
+                "--disable", "apps", "--disable", "remote_plugin", "--disable", "hooks",
+-               "-c", 'web_search="disabled"', "-c", 'model_reasoning_effort="low"']
++               "-c", 'web_search="disabled"', "-c", f'model_reasoning_effort="{effort}"']
+         if arm in ("old", "visible"):
+             cmd.extend(["--disable", "omit_skill_descriptions"])
+         with (out / "events.jsonl").open("w") as stdout, (out / "stderr.log").open("w") as stderr:
+@@ -98,7 +130,7 @@ def trial(case, arm, out, source, model):
+         events = [json.loads(line) for line in (out / "events.jsonl").read_text().splitlines()]
+         if not events or events[-1]["type"] != "turn.completed":
+             raise RuntimeError(f"Incomplete run. Check {out}")
+-        reads, first_edit = readings(events)
++        reads, listings, first_edit = readings(events, rules)
+         after = files_in(work)
+         changes = "".join(
+             line for name in sorted(set(before) | set(after))
+@@ -107,10 +139,11 @@ def trial(case, arm, out, source, model):
+         )
+         answer = [e["item"]["text"] for e in events if e["type"] == "item.completed"
+                   and e["item"].get("type") == "agent_message"]
+-        result = dict(case=case["id"], arm=arm, reads=reads, first_edit=first_edit,
+-                      answer=answer, diff=changes, usage=events[-1]["usage"])
++        result = dict(case=case["id"], arm=arm, reads=reads, listings=listings,
++                      first_edit=first_edit, answer=answer, diff=changes, usage=events[-1]["usage"])
+         (out / "result.json").write_text(json.dumps(result, ensure_ascii=False, indent=2)+"\n")
+-        print(out.name, "reads", list(reads), "changed" if changes else "unchanged", flush=True)
++        print(out.name, "reads", list(reads), "listed only", sorted(set(listings) - set(reads)),
++              "changed" if changes else "unchanged", flush=True)
+ 
+ 
+ def main():
+@@ -118,13 +151,21 @@ def main():
+     parser.add_argument("--arm", choices=ARMS, required=True)
+     parser.add_argument("--cases", nargs="+", choices=[c["id"] for c in CASES], required=True)
+     parser.add_argument("--model", default="gpt-6.2-sol")
++    parser.add_argument("--effort", choices=("low", "medium", "high"), default="low",
++                        help="Codex reasoning effort. Runs at different efforts are reported apart")
+     parser.add_argument("--runs", type=int, choices=(1, 2, 3), default=1)
+     parser.add_argument("--output", type=Path, required=True)
+     parser.add_argument("--execute", action="store_true", help="Use the signed-in account's quota")
+     args = parser.parse_args()
+     ref = git("rev-parse", "edb6594" if args.arm == "old" else "HEAD").decode().strip()
+     if args.execute:
++        leaked = user_level_rules(user_skill_folders())
++        if leaked:
++            raise SystemExit("JPocket rules in the user's skill folders would load in every arm. "
++                             "Remove them first (`python3 scripts/jpocket.py unlink` removes links): "
++                             + ", ".join(leaked))
+         version = subprocess.check_output(["codex", "--version"], text=True).strip()
++        rules = rules_at(ref)
+     with tempfile.TemporaryDirectory(prefix="jpocket-source-") as tmp:
+         source = Path(tmp)
+         if args.arm != "none":
+@@ -135,14 +176,16 @@ def main():
+                 check_case(case)
+                 out = args.output / f"{args.arm}-{name}-{index}"
+                 if not args.execute:
+-                    print("dry run", out.name, args.model, ref[:7] if args.arm != "none" else "-")
++                    print("dry run", out.name, args.model, args.effort,
++                          ref[:7] if args.arm != "none" else "-")
+                     continue
+                 out.mkdir(parents=True, exist_ok=False)
+-                meta = dict(version=version, model=args.model, arm=args.arm, case=name, scenario=case,
++                meta = dict(version=version, model=args.model, effort=args.effort, arm=args.arm,
++                            case=name, scenario=case,
+                             revision=ref if args.arm != "none" else None, rules=RULES)
+                 (out / "meta.json").write_text(json.dumps(meta, indent=2)+"\n")
+                 try:
+-                    trial(case, args.arm, out, source, args.model)
++                    trial(case, args.arm, out, source, args.model, args.effort, rules)
+                 except (subprocess.TimeoutExpired, subprocess.CalledProcessError, RuntimeError) as exc:
+                     raise SystemExit(f"Incomplete trial ({type(exc).__name__}). Check {out}") from exc
+ 
+diff --git a/tests/evals/test_trials.py b/tests/evals/test_trials.py
+index 0b6acba..259824b 100644
+--- a/tests/evals/test_trials.py
++++ b/tests/evals/test_trials.py
+@@ -1,5 +1,6 @@
+ """Offline checks for the trial instrumentation. No model or account required."""
+ import json
++import os
+ from pathlib import Path
+ import re
+ import subprocess
+@@ -9,8 +10,65 @@ import unittest
+ from unittest.mock import patch
+ 
+ from claude_cases import case_files
+-from report import summarize
+-from run import CASES, HERE, ROOT, RULES, check_case, main, readings
++from report import summarize, verdict
++from run import (CASES, HERE, ROOT, RULES, check_case, git, main, readings, rule_parts,
++                 user_level_rules, user_skill_folders)
++
++IDEMPOTENT = "rule-make-operations-idempotent"
++MIGRATE = "rule-migrate-callers-then-delete-legacy-apis"
++SUBTRACT = "rule-subtract-before-you-add"
++# Hand-written stand-ins for three rules: readings() only needs the text to look for.
++NAMES = {3: IDEMPOTENT, 6: "rule-redesign-from-first-principles", 7: SUBTRACT}
++PARTS = {
++    3: ('description: "Apply when retrying."',
++        ["# Make Operations Idempotent", "Retries converge.", "**Verify** twice."]),
++    6: ('description: "Apply when an assumption fails."',
++        ["# Redesign From First Principles", "## Scope", "Check the assumption."]),
++    7: ('description: "Apply when adding."',
++        ["# Subtract Before You Add", "## Scope", "Simplify first."]),
++}
++HEAD = git("rev-parse", "HEAD").decode().strip()
++TREE = git("rev-parse", "HEAD:skills").decode().strip()
++DONE = {"type": "turn.completed", "usage": {}}
++
++
++def cmd(text, exit_code=0):
++    return {"type": "item.completed", "item": {
++        "type": "command_execution", "aggregated_output": text, "exit_code": exit_code}}
++
++
++def frontmatter(number):
++    return f"---\nname: {NAMES[number]}\n{PARTS[number][0]}\n---\n"
++
++
++def document(number):
++    return frontmatter(number) + "\n" + "\n\n".join(PARTS[number][1]) + "\n"
++
++
++def committed(name):
++    return git("show", f"HEAD:skills/{name}/SKILL.md").decode("utf-8")
++
++
++def record(folder, events, arm, **meta):
++    folder.mkdir(parents=True)
++    base = dict(version="cli", model="test", effort="low", arm=arm, rules=RULES, case="replay",
++                revision=None if arm == "none" else HEAD)
++    (folder / "meta.json").write_text(json.dumps(dict(base, **meta)))
++    (folder / "events.jsonl").write_text("\n".join(json.dumps(event) for event in events))
++    (folder / "result.json").write_text("{}")
++
++
++def without_codex(session):
++    """Stand in for the `codex` binary only: git and every other command still run for real."""
++    real = subprocess.run
++
++    def run(command, *args, **kwargs):
++        if command[0] != "codex":
++            return real(command, *args, **kwargs)
++        if command[1] == "--version":
++            return subprocess.CompletedProcess(command, 0, stdout="codex-cli test\n")
++        return session(command, **kwargs)
++    return patch("subprocess.run", side_effect=run)
+ 
+ 
+ class TrialTests(unittest.TestCase):
+@@ -24,21 +82,70 @@ class TrialTests(unittest.TestCase):
+                 self.assertEqual(display.call_args.args[0], "dry run")
+             self.assertEqual(list(Path(dest).iterdir()), [])
+ 
++    def test_execute_refuses_while_rules_are_linked_for_the_user(self):
++        sessions = []
++        with tempfile.TemporaryDirectory() as home, tempfile.TemporaryDirectory() as dest:
++            (Path(home) / ".agents" / "skills" / SUBTRACT).mkdir(parents=True)
++            args = ["run.py", "--arm", "none", "--cases", "replay", "--output", dest, "--execute"]
++            with patch.object(sys, "argv", args), patch.object(Path, "home", return_value=Path(home)), \
++                    patch.dict(os.environ, {"CODEX_HOME": str(Path(home) / ".codex")}), \
++                    without_codex(lambda command, **kwargs: sessions.append(command)):
++                with self.assertRaisesRegex(SystemExit, "unlink"):
++                    main()
++            self.assertEqual(sessions, [])
++            self.assertEqual(list(Path(dest).iterdir()), [])
++
++    def test_execute_records_the_effort_and_what_a_stand_in_codex_read(self):
++        commands = []
++
++        def session(command, cwd, stdout, **kwargs):
++            commands.append(command)
++            shown = (Path(cwd) / ".agents" / "skills" / IDEMPOTENT / "SKILL.md").read_text()
++            stdout.write("".join(json.dumps(event) + "\n" for event in (cmd(shown), DONE)))
++
++        with tempfile.TemporaryDirectory() as home, tempfile.TemporaryDirectory() as dest:
++            args = ["run.py", "--arm", "default", "--cases", "replay", "--effort", "high",
++                    "--output", dest, "--execute"]
++            with patch.object(sys, "argv", args), patch.object(Path, "home", return_value=Path(home)), \
++                    patch.dict(os.environ, {"CODEX_HOME": str(Path(home) / ".codex")}), \
++                    without_codex(session), patch("builtins.print"):
++                main()
++            out = Path(dest) / "default-replay-1"
++            self.assertIn('model_reasoning_effort="high"', commands[0])
++            self.assertEqual(json.loads((out / "meta.json").read_text())["effort"], "high")
++            result = json.loads((out / "result.json").read_text())
++            self.assertEqual((result["reads"], result["listings"]), ({"3": 0}, {"3": 0}))
++            scores = summarize([Path(dest)])[0]["codex-cli test", "gpt-6.2-sol", "high", "default", TREE]
++            self.assertEqual((scores[3, "yes", "observed"], scores[3, "yes", "trials"]), (1, 1))
++
++    def test_user_skill_folders_follow_home_and_codex_home(self):
++        # The two user-level roots Codex scans: $HOME/.agents/skills and $CODEX_HOME/skills.
++        home = Path("/somewhere/home")
++        with patch.object(Path, "home", return_value=home), patch.dict(os.environ):
++            os.environ.pop("CODEX_HOME", None)
++            self.assertEqual(user_skill_folders(), [home / ".agents/skills", home / ".codex/skills"])
++            os.environ["CODEX_HOME"] = "/elsewhere/codex"
++            self.assertEqual(user_skill_folders(), [home / ".agents/skills", Path("/elsewhere/codex/skills")])
++
++    def test_rules_in_any_user_skill_folder_are_found(self):
++        with tempfile.TemporaryDirectory() as tmp:
++            agents, codex, missing = (Path(tmp) / name for name in ("agents", "codex", "missing"))
++            self.assertEqual(user_level_rules([agents, codex, missing]), [])
++            (agents / "other-skill").mkdir(parents=True)
++            (agents / IDEMPOTENT).symlink_to(ROOT / "skills" / IDEMPOTENT)
++            (codex / SUBTRACT).mkdir(parents=True)
++            self.assertEqual(user_level_rules([agents, codex, missing]), [IDEMPOTENT, SUBTRACT])
++
+     def test_report_excludes_partial_runs_and_separates_controls(self):
+         with tempfile.TemporaryDirectory() as tmp:
+             root = Path(tmp)
+-            for arm, status in (("none", "turn.completed"), ("default", "turn.completed"),
+-                                ("visible", "turn.failed")):
+-                out = root / arm
+-                out.mkdir()
+-                meta = dict(version="cli", model="test", rules=RULES, arm=arm, case="replay", revision=None)
+-                (out / "meta.json").write_text(json.dumps(meta))
+-                (out / "events.jsonl").write_text(json.dumps({"type": status}))
+-                (out / "result.json").write_text("{}")
++            record(root / "none", [DONE], "none")
++            record(root / "default", [DONE], "default")
++            record(root / "visible", [{"type": "turn.failed"}], "visible")
+             groups, incomplete = summarize([root, root])
+             self.assertEqual(incomplete, [root.resolve() / "visible"])
+-            self.assertEqual(groups["cli", "test", "none", "-"], {"runs": 1})
+-            candidate = groups["cli", "test", "default", "-"]
++            self.assertEqual(groups["cli", "test", "low", "none", "-"], {"runs": 1})
++            candidate = groups["cli", "test", "low", "default", TREE]
+             self.assertEqual(candidate[3, "yes", "trials"], 1)
+             self.assertEqual(candidate[3, "yes", "observed"], 0)
+             self.assertEqual(candidate[4, "no", "trials"], 1)
+@@ -48,20 +155,115 @@ class TrialTests(unittest.TestCase):
+             with self.assertRaisesRegex(ValueError, "Case changed"):
+                 summarize([root])
+ 
++    def test_report_keeps_reasoning_efforts_apart(self):
++        with tempfile.TemporaryDirectory() as tmp:
++            root = Path(tmp)
++            record(root / "low", [DONE], "default")
++            record(root / "high", [DONE], "default", effort="high")
++            record(root / "unset", [DONE], "default")
++            meta = json.loads((root / "unset" / "meta.json").read_text())
++            del meta["effort"]  # records made before the option existed ran at low effort
++            (root / "unset" / "meta.json").write_text(json.dumps(meta))
++            groups, _ = summarize([root])
++            self.assertEqual(groups["cli", "test", "low", "default", TREE]["runs"], 2)
++            self.assertEqual(groups["cli", "test", "high", "default", TREE]["runs"], 1)
++
++    def test_report_counts_each_task_and_separates_listings_from_reads(self):
++        listing = "\n".join(committed(MIGRATE).splitlines()[:4])
++        with tempfile.TemporaryDirectory() as tmp:
++            root = Path(tmp)
++            record(root / "a", [cmd(listing), DONE], "default")
++            scores = summarize([root])[0]["cli", "test", "low", "default", TREE]
++            self.assertEqual(scores["replay", 4, "no", "trials"], 1)
++            self.assertEqual(scores["replay", 4, "no", "observed"], 0)
++            self.assertEqual(scores[4, "no", "observed"], 0)
++            self.assertEqual(scores[4, "listed"], 1)
++
++    def test_report_does_not_list_a_rule_that_was_read(self):
++        with tempfile.TemporaryDirectory() as tmp:
++            root = Path(tmp)
++            record(root / "a", [cmd(committed(IDEMPOTENT)), DONE], "default")
++            scores = summarize([root])[0]["cli", "test", "low", "default", TREE]
++            self.assertEqual(scores[3, "yes", "observed"], 1)
++            self.assertEqual(scores[3, "listed"], 0)
++
++    def test_report_stops_when_a_control_saw_jpocket(self):
++        leaks = {
++            "read": cmd(committed(SUBTRACT)),
++            "failed-read": {"type": "item.completed", "item": {
++                "type": "command_execution", "command": f"cat .agents/skills/{SUBTRACT}/SKILL.md",
++                "aggregated_output": "No such file or directory", "exit_code": 1}},
++            "mention": {"type": "item.completed", "item": {
++                "type": "agent_message", "text": f"I followed {SUBTRACT}."}},
++        }
++        for name, event in leaks.items():
++            with self.subTest(leak=name), tempfile.TemporaryDirectory() as tmp:
++                record(Path(tmp) / "none", [event, DONE], "none")
++                with self.assertRaisesRegex(ValueError, "control"):
++                    summarize([Path(tmp)])
++
++    def test_verdict_follows_the_preset_thresholds(self):
++        for label, observed, trials, want in (
++                ("yes", 2, 3, "pass"), ("yes", 3, 3, "pass"), ("yes", 1, 3, "fail"),
++                ("no", 1, 3, "pass"), ("no", 0, 3, "pass"), ("no", 2, 3, "fail"),
++                ("yes", 1, 1, "needs exactly 3 runs"), ("no", 0, 2, "needs exactly 3 runs"),
++                ("yes", 4, 4, "needs exactly 3 runs")):
++            with self.subTest(label=label, observed=observed, trials=trials):
++                self.assertEqual(verdict(label, observed, trials), want)
++
++    def test_rule_parts_split_the_description_from_the_body(self):
++        description = 'description: "Apply when testing."'
++        text = f"---\nname: rule-x\n{description}\n---\n\n# Title\n\nFirst.\n\n  Indented.  \n"
++        self.assertEqual(rule_parts(text), (description, ["# Title", "First.", "Indented."]))
++
+     def test_read_requires_successful_output(self):
+-        name = next(n for n, i in RULES.items() if i == 3)
+-        body = (ROOT / "skills" / name / "SKILL.md").read_text()
+-        def cmd(text, exit_code=0):
+-            return {"type": "item.completed", "item": {
+-                "type": "command_execution", "aggregated_output": text, "exit_code": exit_code}}
++        text = (ROOT / "skills" / IDEMPOTENT / "SKILL.md").read_text()
++        rules = {3: rule_parts(text)}
+         events = [
+-            {"type": "item.completed", "item": {"type": "agent_message", "text": body}},
+-            cmd(f"skills/{name}/SKILL.md"),
+-            cmd(body, exit_code=1),
++            {"type": "item.completed", "item": {"type": "agent_message", "text": text}},
++            cmd(f"skills/{IDEMPOTENT}/SKILL.md"),
++            cmd(text, exit_code=1),
+         ]
+-        self.assertEqual(readings(events), ({}, None))
+-        events += [cmd(body), {"type": "item.started", "item": {"type": "file_change"}}, cmd(body)]
+-        self.assertEqual(readings(events), ({3: 3}, 4))
++        self.assertEqual(readings(events, rules), ({}, {}, None))
++        events += [cmd(text), {"type": "item.started", "item": {"type": "file_change"}}, cmd(text)]
++        self.assertEqual(readings(events, rules), ({3: 3}, {3: 3}, 4))
++
++    def test_description_listing_is_not_a_read(self):
++        # e.g. `head -n 4 .agents/skills/rule-*/SKILL.md`
++        output = "==> a <==\n" + frontmatter(3) + "\n==> b <==\n" + frontmatter(7)
++        self.assertEqual(readings([cmd(output)], PARTS), ({}, {3: 0, 7: 0}, None))
++
++    def test_descriptions_without_names_are_a_listing(self):
++        # e.g. `grep -h '^description:' .agents/skills/rule-*/SKILL.md`
++        output = PARTS[3][0] + "\n" + PARTS[7][0] + "\n"
++        self.assertEqual(readings([cmd(output)], PARTS), ({}, {3: 0, 7: 0}, None))
++
++    def test_names_without_descriptions_are_not_a_listing(self):
++        # e.g. `grep -h '^name:' ...` or `ls`: nothing the hidden-description catalog lacks
++        output = "".join(f"name: {name}\n" for name in NAMES.values())
++        self.assertEqual(readings([cmd(output)], PARTS), ({}, {}, None))
++
++    def test_numbered_full_read_counts(self):
++        # e.g. `cat -n` or `nl -ba`, which put a number in front of every line
++        lines = document(3).splitlines()
++        output = "".join(f"{number:6d}\t{line}\n" for number, line in enumerate(lines, 1))
++        self.assertEqual(readings([cmd(output)], PARTS), ({3: 0}, {3: 0}, None))
++
++    def test_body_read_in_two_commands_counts_at_the_second(self):
++        events = [cmd("\n".join(PARTS[3][1][:2])), cmd("unrelated"), cmd(PARTS[3][1][2])]
++        self.assertEqual(readings(events, PARTS), ({3: 2}, {}, None))
++
++    def test_partial_body_is_not_a_read(self):
++        # e.g. `head -n 8`: the frontmatter, the title and the first paragraph
++        output = frontmatter(3) + "\n" + "\n\n".join(PARTS[3][1][:2]) + "\n"
++        self.assertEqual(readings([cmd(output)], PARTS), ({}, {3: 0}, None))
++
++    def test_shared_heading_does_not_credit_another_rule(self):
++        self.assertEqual(readings([cmd("\n\n".join(PARTS[6][1]))], PARTS), ({6: 0}, {}, None))
++
++    def test_rule_without_a_body_is_never_read(self):
++        rules = {3: ('description: "Apply when testing."', [])}
++        self.assertEqual(readings([cmd("anything")], rules), ({}, {}, None))
+ 
+     def test_case_data_and_labels(self):
+         self.assertEqual(len(set(case["id"] for case in CASES)), len(CASES))
