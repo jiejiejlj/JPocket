@@ -65,4 +65,4 @@ python3 scripts/jpocket.py unlink          # 移除这些链接
 
 ## 许可证
 
-JPocket 采用 [MIT 许可证](LICENSE)。七条 `rule-*` 规则改编自 Lauren Tan（poteto）的 [pstack](https://github.com/cursor/plugins/tree/main/pstack)，调整了触发条件、执行范围和验证方式。详见[第三方声明](THIRD_PARTY_NOTICES.md)。
+JPocket 采用 [MIT 许可证](LICENSE)。其中七条规则改编自 Lauren Tan（poteto）的 [pstack](https://github.com/cursor/plugins/tree/main/pstack)，[深模块设计规则](skills/rule-design-deep-modules/SKILL.md)改编自 Matt Pocock 的 [codebase-design](https://github.com/mattpocock/skills/tree/8497ce434abe59d36dc159ef47d46b4f84912c4f/skills/engineering/codebase-design)。详见[第三方声明](THIRD_PARTY_NOTICES.md)。

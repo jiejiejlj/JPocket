@@ -16,4 +16,12 @@
 
 Copyright (c) 2026 Lauren Tan
 
-每个规则目录中的 `LICENSE` 均保留 [pstack 的 MIT 许可全文](https://github.com/cursor/plugins/blob/c6a1d764ee9eb0308ee099e17c04e566c76128b9/pstack/LICENSE)，以便单独安装时随规则一起分发。可查看[本地副本](skills/rule-model-the-domain/LICENSE)。
+上述七个规则目录中的 `LICENSE` 均保留 [pstack 的 MIT 许可全文](https://github.com/cursor/plugins/blob/c6a1d764ee9eb0308ee099e17c04e566c76128b9/pstack/LICENSE)，以便单独安装时随规则一起分发。可查看[本地副本](skills/rule-model-the-domain/LICENSE)。
+
+## codebase-design
+
+[rule-design-deep-modules](skills/rule-design-deep-modules/SKILL.md) 改编自 Matt Pocock 的 [codebase-design](https://github.com/mattpocock/skills/tree/8497ce434abe59d36dc159ef47d46b4f84912c4f/skills/engineering/codebase-design)。JPocket 重写了触发条件、设计步骤和示例，补充了跨模块改动和删除测试的授权要求。
+
+Copyright (c) 2026 Matt Pocock
+
+规则目录中的 [LICENSE](skills/rule-design-deep-modules/LICENSE) 保留了[上游 MIT 许可全文](https://github.com/mattpocock/skills/blob/8497ce434abe59d36dc159ef47d46b4f84912c4f/LICENSE)。
