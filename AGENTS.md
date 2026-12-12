@@ -25,8 +25,6 @@ JPocket 是一个 agent skill 合集，同时是 Claude Code 插件、Codex 插�
      推送到 `main` 或者开 PR 时，CI 也会跑这项检查。
 6. 提交。
 
-第一个真实 skill 加入时，删除 `skills/hello-jpocket`。
-
 ## 规则
 
 - `name` 必须等于文件夹名，只用小写字母、数字和单个连字符（`^[a-z0-9]+(-[a-z0-9]+)*$`），最多 64 个字符。
