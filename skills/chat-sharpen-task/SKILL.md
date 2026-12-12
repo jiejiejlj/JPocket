@@ -14,3 +14,5 @@ I want a deeper version of this task, not a bigger one. Before rewriting it, do 
 Then rewrite my prompt to ask for exactly that.
 
 Have the rewritten prompt ask the agent to prototype any choice an experiment can settle and recommend an option based on what it observed. Leave product or preference choices that no experiment can settle for me to make.
+
+Return the four observations and the rewritten prompt. Stop there. Do not execute the rewritten task or run the experiments it proposes unless the user explicitly asks you to.
