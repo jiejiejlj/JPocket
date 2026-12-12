@@ -5,13 +5,18 @@ description: "Apply when a requirement challenges an existing design assumption 
 
 # Redesign From First Principles
 
-When integrating a change, don't bolt it onto the existing design. Redesign as if the requirement had been a foundational assumption from the start.
+Identify the assumptions behind the affected design and check them against the new requirement.
 
-- Read all affected files and understand the current design
-- Ask: "if we were writing this from scratch with this new requirement, what would we build?"
-- Propagate the change through every reference: types, docs, examples, rationale sections
-- Think about the whole redesign, then deliver it incrementally
+If those assumptions still hold, extend the existing design normally.
 
-This is the method for preserving option value when integrating changes into an existing design.
+If an assumption no longer holds, ask what you would design if the requirement had been there from the start. Trace where the old assumption still shapes the system.
 
-The sign that you skipped this: the new requirement lives in a special case (a flag, an extra branch, an "if new mode") while the rest of the design still assumes the old world.
+## Scope
+
+Make local changes within the requested scope. If a redesign would change architectural boundaries or a public API, explain the impact and trade-offs. Agree on the approach with the user before making those changes.
+
+Consider the affected design as a whole, then deliver the changes incrementally. Preserve unrelated behavior.
+
+## Verification
+
+Verify both the new requirement and the existing behavior that must still hold. After a redesign, check the affected code, tests, and documentation for any remaining reliance on the old assumption.
