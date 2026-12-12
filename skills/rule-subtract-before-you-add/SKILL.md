@@ -15,3 +15,5 @@ Make simplification a continual investment. Leave the design slightly simpler an
 - No speculative validators, parsers, or guards beyond what the spec demands
 - Simplify prompts (remove redundant instructions, excessive templates)
 - When a reference has no novel content, delete it rather than leaving a stub
+
+The sign that you skipped this: the diff only adds, and the new code sits next to dead or redundant code it could have replaced.
