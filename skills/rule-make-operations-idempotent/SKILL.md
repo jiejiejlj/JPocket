@@ -5,10 +5,8 @@ description: "Apply when implementing or fixing a state-changing command, job, o
 
 # Make Operations Idempotent
 
-Design every state-changing operation to converge to the correct state however many times it runs and wherever the previous run stopped.
+Retrying the same operation should have the same effect as completing it once. Treat independent requests separately, even when their inputs match.
 
-Derive each step from the state that exists, not from what the previous run meant to do. Read the current state, compare it to the goal, and apply only the difference.
+After an interruption, compare the actual state with the intended outcome and complete only the remaining work. If confirmation was lost, establish what already took effect before repeating an action.
 
-Anything a run leaves behind (a lock, a temporary file, a half-written record, a claimed job) must be recognizable as stale by the next run, by evidence that holds wherever the previous run could have stopped. Write to a temporary path and rename it into place.
-
-The test: what happens if this runs twice? What if the previous run crashed at every possible point? If the answer depends on what was left behind, add a reconciliation step.
+**Verify** that retries after success, partial failure, or lost confirmation reach the intended state without duplicating external effects.
