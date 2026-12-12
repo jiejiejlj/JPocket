@@ -11,6 +11,8 @@ Before adding a flag that must stay in sync with another, identify which combina
 
 Keep simple local logic intact. Introduce an abstraction only when it enforces a meaningful constraint or removes repeated logic.
 
+If the choice of representation is unclear, consult the [domain modeling examples](references/modeling-patterns.md).
+
 **Scope.** Make local changes within the requested scope. If a refactor crosses module boundaries or changes a public API, explain the impact and agree on the approach with the user before editing.
 
 **Verify** that valid cases still work and that the model prevents the invalid states or removes the repeated checks that motivated the change.
