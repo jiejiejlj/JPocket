@@ -1,22 +1,24 @@
 ---
 name: rule-migrate-callers-then-delete-legacy-apis
-description: "Apply when replacing an internal API or considering a compatibility shim for it. Check who depends on it. If all callers can migrate together and no external client needs the old contract, migrate them and delete the old API in one change."
+description: "Apply when replacing an internal API or considering a compatibility shim for it. Migrate callers within the requested scope. List proposed deletions and obtain explicit user approval before deleting anything."
 ---
 
 # Migrate Callers Then Delete Legacy APIs
 
-When a new internal API replaces an old one, finish the move in one wave: migrate every caller, then delete the old API. Do not keep both alive behind a compatibility layer, adapter, shim, or feature flag.
+Migrate callers first. Permission to migrate does not imply permission to delete.
 
-- Find every caller before changing anything (code, scripts, tests, docs, examples), so the wave has a known end
-- Migrate the callers, then delete the old API together with its adapters and any flag that switched between the two
-- Update tests to assert the new contract, and delete tests that only protect pre-refactor implementation details
-- Finish by searching for the old name: apart from changelogs, it should no longer appear anywhere in the repo
+## Migrate callers
 
-**When this applies:**
-- No external users depend on backward compatibility
-- The project can absorb coordinated breaking changes
-- The new API is part of a simplification or refactor initiative
+Identify active callers and distinguish them from historical references. Check whether callers can switch together and whether external clients or rollout requirements still depend on the old contract. A repository search alone cannot rule out external clients.
 
-If outside users depend on the old API (for example, a published library), this rule does not apply: deprecate the old API and plan its removal instead.
+Within the requested scope, migrate callers and update tests, examples, and documentation. Verify that the new contract preserves the intended behavior.
 
-The sign that you skipped this: two ways to do the same thing, and new code still calling the old one.
+Preserve the old API and compatibility code for as long as callers or the rollout require them. If dependencies are unclear, ask the user before proposing removal.
+
+## Confirm deletions
+
+Before deleting anything, list each proposed removal by name and location, including obsolete APIs, adapters, tests, and files. Explain why each is safe to remove and what its removal would affect.
+
+Ask the user which items to remove and wait for explicit approval, even when no callers remain. Delete only approved items. Keep everything else, including any newly discovered candidates, until the user approves them.
+
+**Verify** that no active caller depends on a removed API, the relevant tests pass, and every deletion matches the approved list.
