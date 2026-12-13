@@ -25,7 +25,7 @@
 ## 来源和安装核对
 
 - 以 [pstack 的固定版本](https://github.com/cursor/plugins/tree/c6a1d764ee9eb0308ee099e17c04e566c76128b9/pstack) 对照 `d7e9f4d`。将名称前缀、调用开关和文件末尾换行统一后，七份初始文件全部匹配。`65a297e` 对正文的补写属于 JPocket 的扩展。原始正文没有缺失。
-- [第三方声明](../../../THIRD_PARTY_NOTICES.md)列出了七份来源。每个 skill 目录内保留 Lauren Tan 的 MIT 声明，单独安装也能带上声明。
+- [被测版本的第三方声明](https://github.com/jiejiejlj/JPocket/blob/5b6c5ac694249d93bcaa8ebeec6f34a99be37ace/THIRD_PARTY_NOTICES.md)列出了七份来源。当时每个 skill 目录内都保留了 Lauren Tan 的 MIT 声明，单独安装也能带上声明。
 - Codex CLI 0.177.1 在临时 `CODEX_HOME` 从本地 Git 仓库安装了 `jpocket@jpocket`。通过 [App Server](https://developers.openai.com/codex/app-server/) 的 `skills/list` 核对全部七项已启用且无解析错误，并逐份比对安装后的许可，检查建模参考文件存在。
 
 ## 试跑方法
