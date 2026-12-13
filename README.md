@@ -44,6 +44,12 @@ npx skills add jiejiejlj/JPocket
 - Claude Code：`claude plugin marketplace update jpocket`，再运行 `claude plugin update jpocket@jpocket`，重启后生效。
 - Codex：`codex plugin marketplace upgrade jpocket`。
 
+## 按项目启用知识维护
+
+可以分别告诉 Agent「为这个项目启用[领域术语表维护](skills/rule-maintain-domain-glossary/SKILL.md)」或「为这个项目启用[设计决策记录](skills/rule-record-design-decisions/SKILL.md)」。也可以等第一次有内容需要记录时，再选择持续维护、只记录这一次或跳过。
+
+启用后，Agent 会把对应约定写入项目使用的 `AGENTS.md`、`CLAUDE.md` 或等效文件。已有资料沿用原位置。没有现成文档时，Agent 在首条内容确认后才创建 `GLOSSARY.md` 或 `docs/adr/` 下的记录。可以单独关闭任一项，已有资料保留。
+
 ## 开发
 
 所有 skill 都在 `skills/<名字>/SKILL.md`。仓库约定见 [AGENTS.md](AGENTS.md)。
@@ -65,4 +71,4 @@ python3 scripts/jpocket.py unlink          # 移除这些链接
 
 ## 许可证
 
-JPocket 采用 [MIT 许可证](LICENSE)。其中七条规则改编自 Lauren Tan（poteto）的 [pstack](https://github.com/cursor/plugins/tree/main/pstack)，[深模块设计规则](skills/rule-design-deep-modules/SKILL.md)改编自 Matt Pocock 的 [codebase-design](https://github.com/mattpocock/skills/tree/8497ce434abe59d36dc159ef47d46b4f84912c4f/skills/engineering/codebase-design)。详见[第三方声明](THIRD_PARTY_NOTICES.md)。
+JPocket 采用 [MIT 许可证](LICENSE)。其中七条规则改编自 Lauren Tan（poteto）的 [pstack](https://github.com/cursor/plugins/tree/main/pstack)，[深模块设计规则](skills/rule-design-deep-modules/SKILL.md)和两条项目知识维护规则分别改编自 Matt Pocock 的 [codebase-design](https://github.com/mattpocock/skills/tree/8497ce434abe59d36dc159ef47d46b4f84912c4f/skills/engineering/codebase-design) 和 [domain-modeling](https://github.com/mattpocock/skills/tree/8497ce434abe59d36dc159ef47d46b4f84912c4f/skills/engineering/domain-modeling)。详见[第三方声明](THIRD_PARTY_NOTICES.md)。
