@@ -77,6 +77,54 @@ python3 scripts/jpocket.py unlink          # 移除这些链接
 
 脚本只依赖 Python 3.9+ 标准库。测试：`python3 -m unittest discover -s tests -v`。
 
-## 许可证
+## 参考
 
-JPocket 采用 [MIT 许可证](LICENSE)。其中七条规则改编自 Lauren Tan（poteto）的 [pstack](https://github.com/cursor/plugins/tree/main/pstack)，[深模块设计规则](skills/rule-design-deep-modules/SKILL.md)和两个项目知识管理 Skill 分别改编自 Matt Pocock 的 [codebase-design](https://github.com/mattpocock/skills/tree/8497ce434abe59d36dc159ef47d46b4f84912c4f/skills/engineering/codebase-design) 和 [domain-modeling](https://github.com/mattpocock/skills/tree/8497ce434abe59d36dc159ef47d46b4f84912c4f/skills/engineering/domain-modeling)。详见[第三方声明](THIRD_PARTY_NOTICES.md)。
+### Lauren Tan（poteto）的 [pstack](https://github.com/cursor/plugins/tree/main/pstack)
+
+JPocket 从 [pstack 的工程原则](https://github.com/cursor/plugins/tree/main/pstack#principles)中选取了七条，改写为 `rule-*` 技能。
+
+- 设计方案时，[比较多种原型](skills/rule-exhaust-the-design-space/SKILL.md)。如果原有假设不再成立，就[从第一性原理重新设计](skills/rule-redesign-from-first-principles/SKILL.md)。
+- 编写代码时，[用领域模型表达约束](skills/rule-model-the-domain/SKILL.md)，为可能重试的操作[保证幂等性](skills/rule-make-operations-idempotent/SKILL.md)。
+- 维护代码时，[先简化再扩展](skills/rule-subtract-before-you-add/SKILL.md)，[先迁移调用方再删除旧接口](skills/rule-migrate-callers-then-delete-legacy-apis/SKILL.md)，并[用自动检查防止同类错误反复出现](skills/rule-encode-lessons-in-structure/SKILL.md)。
+
+[简化回复](skills/chat-simplify-reply/SKILL.md)、[用专业术语重述问题](skills/chat-reframe-terms/SKILL.md)和[审核智能体文档](skills/audit-agent-docs/SKILL.md)分别参考了 [bro](https://github.com/cursor/plugins/blob/main/pstack/skills/bro/SKILL.md)、[reframe](https://github.com/cursor/plugins/blob/main/pstack/skills/reframe/SKILL.md) 和 [no-prose](https://github.com/cursor/plugins/blob/main/pstack/skills/no-prose/SKILL.md)。
+
+### Matt Pocock 的 [Skills for Real Engineers](https://github.com/mattpocock/skills)
+
+- [深模块设计](skills/rule-design-deep-modules/SKILL.md)改编自 [codebase-design](https://github.com/mattpocock/skills/blob/main/skills/engineering/codebase-design/SKILL.md)，强调用简单的接口封装复杂行为。
+- JPocket 将 [domain-modeling](https://github.com/mattpocock/skills/blob/main/skills/engineering/domain-modeling/SKILL.md) 中的两项工作拆成可独立启用的技能，分别用于[维护领域术语表](skills/mgr-maintain-domain-glossary/SKILL.md)和[记录设计决策](skills/mgr-record-design-decisions/SKILL.md)。
+- [分轮追问](skills/chat-grilling/SKILL.md)和[会话交接](skills/chat-handoff/SKILL.md)分别改编自 [grilling](https://github.com/mattpocock/skills/blob/main/skills/productivity/grilling/SKILL.md) 和 [handoff](https://github.com/mattpocock/skills/blob/main/skills/productivity/handoff/SKILL.md)。
+
+### Felix Rieseberg 的 [How to be more ambitious](https://felixrieseberg.com/how-to-be-more-ambitious-a-tutorial-for-humans-with-models/)
+
+[深化任务要求](skills/chat-sharpen-task/SKILL.md)参考了文章中「Depth」一节的提示词。改写任务前，先明确专家会补充哪些要求、查阅哪些一手材料、使用哪些方法和工具，以及如何独立验证结果。
+
+<details>
+<summary>pstack 和 Skills for Real Engineers 的版权与 MIT 许可声明</summary>
+
+```text
+MIT License
+
+Copyright (c) 2026 Lauren Tan
+Copyright (c) 2026 Matt Pocock
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+</details>
