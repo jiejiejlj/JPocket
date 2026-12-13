@@ -15,9 +15,9 @@ Trace a representative use case. Identify what the caller must know beyond the s
 
 Encapsulate repeated steps in an operation named for the caller's goal. Reuse an existing operation where possible. Leave genuine choices with the caller. Keep the current design if a new layer would only forward calls or move complexity into configuration.
 
-Use the [deepening examples](references/deepening.md) to place a dependency or check whether interface tests cover existing behavior. Keep test-only details private.
+Use the [deepening examples](references/deepen-existing-modules.md) to place a dependency or check whether interface tests cover existing behavior. Keep test-only details private.
 
-Follow the chosen design or established pattern unless asked to revisit it. If the user wants alternatives or the decision is open with no project precedent, [compare interfaces](references/design-it-twice.md) on the same difficult case.
+Follow the chosen design or established pattern unless asked to revisit it. If the user wants alternatives or the decision is open with no project precedent, [compare interfaces](references/compare-interface-designs.md) on the same difficult case.
 
 ## Scope and verification
 
