@@ -7,7 +7,7 @@ description: "Apply when introducing, renaming, splitting or redefining a domain
 
 Skip routine uses of familiar terms and local renames that preserve meaning. Reuse evidence from the task. Look up only affected terms and aliases. Follow `GLOSSARY-MAP.md` when present. Different contexts may use the same word differently.
 
-Test competing meanings with a case that distinguishes them. Check relevant code or tests when a claim about current behavior matters. Distinguish today's implementation from a requested change. Surface discrepancies and ask only when an unresolved distinction affects the work.
+Test competing meanings with a case that distinguishes them. Flag conflicts between the proposed meaning, existing definitions and usage already observed in this task. Ask only when an unresolved distinction affects the work.
 
 ## Check permission
 

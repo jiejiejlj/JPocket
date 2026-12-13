@@ -52,6 +52,12 @@ JPocket 用 `mgr-` 标识管理类 Skill。可以分别告诉 Agent「为这个�
 
 如果项目指令已引用 0.7.0 的这两个 Skill，请把对应名称的前缀从 `rule-` 改成 `mgr-`。其他规则名称不变。
 
+## 全项目一致性审核
+
+手动调用 [`audit-project-consistency`](skills/audit-project-consistency/SKILL.md) 即可从项目根目录开始审核，无需事先列出待核对的说法。Agent 对照现行文档、术语、决策、配置、接口、实现和测试，报告冲突双方的位置、影响、验证建议和未覆盖的范围。审核只读，不会自动修改资料或启用持续维护。
+
+日常使用 `mgr-*` 时不会自动启动这项审核。如果想评估给 Agent 的指令是否冗余或有必要保留，使用 [`audit-agent-docs`](skills/audit-agent-docs/SKILL.md)。
+
 ## 开发
 
 所有 skill 都在 `skills/<名字>/SKILL.md`。仓库约定见 [AGENTS.md](AGENTS.md)。

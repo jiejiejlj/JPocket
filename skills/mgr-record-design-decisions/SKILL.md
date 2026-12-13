@@ -7,7 +7,7 @@ description: "Apply when choosing or revisiting an architectural boundary, lasti
 
 Skip routine implementation of a settled choice. Before recommending a change, search existing decisions and design notes by topic. Read current matches first. Follow historical links only for needed context. Surface conflicting commitments and check which assumptions still hold.
 
-Check claims about current behavior against relevant code or tests. Never infer intent from code alone. A proposal, silence or a changed implementation does not establish acceptance or reversal.
+If evidence already at hand conflicts with a recorded decision, flag the discrepancy. Never infer intent from code alone. A proposal, silence or a changed implementation does not establish acceptance or reversal.
 
 ## Check permission
 
