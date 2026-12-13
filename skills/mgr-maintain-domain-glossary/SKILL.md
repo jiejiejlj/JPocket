@@ -1,5 +1,5 @@
 ---
-name: rule-maintain-domain-glossary
+name: mgr-maintain-domain-glossary
 description: "Apply when introducing, renaming, splitting or redefining a domain concept, when competing meanings could change the work, or when asked to manage a project glossary. Resolve ambiguous terms and keep confirmed definitions consistent in the affected context."
 ---
 

@@ -6,6 +6,6 @@ Use the project's applicable `AGENTS.md`, `CLAUDE.md` or equivalent. If one impo
 
 Reuse equivalent instructions. On opt-in, add only the decision instruction. Adapt its language and path to the project.
 
-> When making or revisiting a major design choice, use `rule-record-design-decisions` to consult `docs/adr/` and record confirmed decisions, their reasons and what they replace.
+> When making or revisiting a major design choice, use `mgr-record-design-decisions` to consult `docs/adr/` and record confirmed decisions, their reasons and what they replace.
 
 On disable, remove only the applicable decision instruction. Keep all records and other rules. Honor a request to stop suggesting upkeep. Persist that preference only with consent. Verify the diff and check that repeating the request would make no further changes.

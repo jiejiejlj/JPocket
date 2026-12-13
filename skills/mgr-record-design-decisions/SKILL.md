@@ -1,5 +1,5 @@
 ---
-name: rule-record-design-decisions
+name: mgr-record-design-decisions
 description: "Apply when choosing or revisiting an architectural boundary, lasting constraint or costly technology commitment, or when asked to consult or manage design decision records (ADRs). Check related decisions and preserve the reasons for accepted choices."
 ---
 

@@ -6,6 +6,6 @@ Use the project's applicable `AGENTS.md`, `CLAUDE.md` or equivalent. If one impo
 
 Reuse equivalent instructions. On opt-in, add only the glossary instruction. Adapt its language and path to the project.
 
-> When a domain concept is introduced, renamed or redefined, use `rule-maintain-domain-glossary` to keep confirmed definitions in `GLOSSARY.md` current.
+> When a domain concept is introduced, renamed or redefined, use `mgr-maintain-domain-glossary` to keep confirmed definitions in `GLOSSARY.md` current.
 
 On disable, remove only the applicable glossary instruction. Keep the glossary and other rules. Honor a request to stop suggesting upkeep. Persist that preference only with consent. Verify the diff and check that repeating the request would make no further changes.

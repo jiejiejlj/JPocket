@@ -28,8 +28,8 @@ Copyright (c) 2026 Matt Pocock
 
 ## domain-modeling
 
-[领域术语表维护](skills/rule-maintain-domain-glossary/SKILL.md)和[设计决策记录](skills/rule-record-design-decisions/SKILL.md)改编自 Matt Pocock 的 [domain-modeling](https://github.com/mattpocock/skills/tree/8497ce434abe59d36dc159ef47d46b4f84912c4f/skills/engineering/domain-modeling)。JPocket 拆分了触发条件和授权范围，增加了项目级启用与关闭流程，保留被替代的决策及其理由。
+[领域术语表维护](skills/mgr-maintain-domain-glossary/SKILL.md)和[设计决策记录](skills/mgr-record-design-decisions/SKILL.md)改编自 Matt Pocock 的 [domain-modeling](https://github.com/mattpocock/skills/tree/8497ce434abe59d36dc159ef47d46b4f84912c4f/skills/engineering/domain-modeling)。JPocket 拆分了触发条件和授权范围，增加了项目级启用与关闭流程，保留被替代的决策及其理由。
 
 Copyright (c) 2026 Matt Pocock
 
-两个规则目录分别保留了[上游 MIT 许可全文](https://github.com/mattpocock/skills/blob/8497ce434abe59d36dc159ef47d46b4f84912c4f/LICENSE)，见[术语表规则许可](skills/rule-maintain-domain-glossary/LICENSE)和[决策记录规则许可](skills/rule-record-design-decisions/LICENSE)。
+两个管理类 Skill 目录分别保留了[上游 MIT 许可全文](https://github.com/mattpocock/skills/blob/8497ce434abe59d36dc159ef47d46b4f84912c4f/LICENSE)，见[术语表维护许可](skills/mgr-maintain-domain-glossary/LICENSE)和[决策记录许可](skills/mgr-record-design-decisions/LICENSE)。
