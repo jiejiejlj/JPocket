@@ -21,11 +21,17 @@ MAX_NAME = 64
 MAX_DESC = 1024
 SEMVER_RE = re.compile(r"^\d+\.\d+\.\d+$")
 
-VERSION_FILES = (".claude-plugin/plugin.json", "plugin.json")
+VERSION_FILES = (".claude-plugin/plugin.json", ".codex-plugin/plugin.json")
 CLAUDE_MARKETPLACE = ".claude-plugin/marketplace.json"
 CODEX_MARKETPLACE = ".agents/plugins/marketplace.json"
 MARKETPLACE_FILES = (CLAUDE_MARKETPLACE, CODEX_MARKETPLACE)
 MANIFEST_FILES = VERSION_FILES + MARKETPLACE_FILES
+PACKAGE_INFO = {
+    "rule": ("工程规则", "设计模块、建模、重构和维护代码时适用的工程原则。"),
+    "chat": ("对话协作", "澄清目标、追问细节、比较方案、调整表达和交接会话。"),
+    "audit": ("项目审核", "按需审核智能体指令和项目资料的一致性。"),
+    "mgr": ("知识维护", "按项目维护领域术语表和设计决策记录。"),
+}
 # Not named SKILL.md, so installers that scan the repo never mistake it for a skill.
 TEMPLATE = Path("templates") / "SKILL.md.tmpl"
 
@@ -118,16 +124,39 @@ def parse_frontmatter(text: str) -> dict[str, str]:
     return result
 
 
-def skill_dirs(root: Path) -> list[Path]:
-    """Folders under root/skills, skipping hidden entries and plain files."""
-    skills = root / "skills"
-    if not skills.is_dir():
+def _subdirs(folder: Path) -> list[Path]:
+    if not folder.is_dir():
         return []
-    return sorted(p for p in skills.iterdir() if p.is_dir() and not p.name.startswith("."))
+    return sorted(p for p in folder.iterdir() if p.is_dir() and not p.name.startswith("."))
+
+
+def skill_dirs(root: Path) -> list[Path]:
+    """Skills are the direct children of their package directories."""
+    return [d for group in PACKAGE_INFO for d in _subdirs(root / "skills" / group)]
+
+
+def _layout_errors(root: Path, dirs: list[Path]) -> list[str]:
+    errors = []
+    if (root / "plugin.json").exists():
+        errors.append("plugin.json would override the grouped skills in .codex-plugin/plugin.json")
+    for group in _subdirs(root / "skills"):
+        if group.name not in PACKAGE_INFO:
+            errors.append(f"skills/{group.name}: expected a package directory from {', '.join(PACKAGE_INFO)}")
+    seen = {}
+    for d in dirs:
+        label = d.relative_to(root).as_posix()
+        if d.name in seen:
+            errors.append(f"{label}: duplicate skill name, also in {seen[d.name]}")
+        seen[d.name] = label
+    expected = {d / "SKILL.md" for d in dirs}
+    for path in (root / "skills").rglob("SKILL.md"):
+        if path not in expected:
+            errors.append(f"{path.relative_to(root).as_posix()}: expected skills/<group>/<name>/SKILL.md")
+    return errors
 
 
 def check_skill(skill_dir: Path) -> list[str]:
-    label = f"skills/{skill_dir.name}"
+    label = f"skills/{skill_dir.parent.name}/{skill_dir.name}"
     skill_md = skill_dir / "SKILL.md"
     if not skill_md.is_file():
         return [f"{label}: missing SKILL.md"]
@@ -163,32 +192,22 @@ def check_skill(skill_dir: Path) -> list[str]:
 
 # --- plugin manifests --------------------------------------------------------
 
-PACKAGE_INFO = {
-    "rule": ("工程规则", "设计模块、建模、重构和维护代码时适用的工程原则。"),
-    "chat": ("对话协作", "澄清目标、追问细节、比较方案、调整表达和交接会话。"),
-    "audit": ("项目审核", "按需审核智能体指令和项目资料的一致性。"),
-    "mgr": ("知识维护", "按项目维护领域术语表和设计决策记录。"),
-}
-
-
-def _package_entries(root: Path, rel: str) -> list[dict]:
-    """Each package uses skills/ as its plugin root, so paths start at ./<skill>."""
-    dirs = skill_dirs(root)
+def _package_entries(groups: dict[str, list[str]], rel: str) -> list[dict]:
+    """Use the category folder as the plugin root so installs only ship that group."""
     entries = []
-    for prefix, (label, description) in PACKAGE_INFO.items():
-        paths = [f"./{d.name}" for d in dirs if d.name.startswith(prefix + "-")]
-        if not paths:
-            continue
+    for group, paths in groups.items():
+        label, description = PACKAGE_INFO[group]
+        source = f"./skills/{group}"
         entry = {
-            "name": f"jpocket-{prefix}",
-            "source": "./skills",
-            "displayName": f"JPocket {prefix.title()} · {label}",
+            "name": f"jpocket-{group}",
+            "source": source,
+            "displayName": f"JPocket {group.title()} · {label}",
             "description": description,
             "skills": paths,
         }
         if rel == CODEX_MARKETPLACE:
             entry.update(
-                source={"source": "local", "path": "./skills"},
+                source={"source": "local", "path": source},
                 policy={"installation": "AVAILABLE", "authentication": "ON_INSTALL"},
                 category="Productivity",
             )
@@ -229,36 +248,49 @@ def _catalog_error(rel: str, data: dict) -> str | None:
     return None
 
 
-def sync_packages(root: Path) -> None:
-    """Keep the hand-written marketplace metadata and full entry, regenerate the packages."""
+def _package_updates(root: Path, dirs: list[Path]) -> tuple[dict, dict, list[str]]:
+    """Derive full and individual plugin paths together, without changing files."""
     loaded, errors = _load_manifests(root)
-    if errors:
-        raise ValueError("\n".join(errors))
-    updates = {}
-    for rel in MARKETPLACE_FILES:
-        data = loaded[rel]
-        if error := _catalog_error(rel, data):
-            raise ValueError(error)
-        entries = _package_entries(root, rel)
-        if data["plugins"][1:] != entries:
-            data["plugins"][1:] = entries
-            updates[root / rel] = json.dumps(data, indent=2, ensure_ascii=False) + "\n"
-    for path, text in updates.items():
-        path.write_text(text, encoding="utf-8")
+    errors.extend(_layout_errors(root, dirs))
+    groups: dict[str, list[str]] = {}
+    for d in dirs:
+        groups.setdefault(d.parent.name, []).append(f"./{d.name}")
 
-
-def check_manifests(root: Path) -> list[str]:
-    loaded, errors = _load_manifests(root)
+    updates: dict[str, dict] = {}
+    paths = [f"./skills/{group}" for group in groups]
     for rel in VERSION_FILES:
-        if rel in loaded and loaded[rel].get("name") != "jpocket":
+        if rel not in loaded:
+            continue
+        data = loaded[rel]
+        if data.get("name") != "jpocket":
             errors.append(f"{rel}: expected plugin name 'jpocket'")
+        if data.get("skills") != paths:
+            updates[rel] = {**data, "skills": paths}
     for rel in MARKETPLACE_FILES:
         if rel not in loaded:
             continue
-        if error := _catalog_error(rel, loaded[rel]):
+        data = loaded[rel]
+        if error := _catalog_error(rel, data):
             errors.append(error)
-        elif loaded[rel]["plugins"][1:] != _package_entries(root, rel):
-            errors.append(f"{rel}: packages out of date (run `python3 scripts/jpocket.py sync-packages`)")
+            continue
+        entries = _package_entries(groups, rel)
+        if data["plugins"][1:] != entries:
+            updates[rel] = {**data, "plugins": [data["plugins"][0], *entries]}
+    return loaded, updates, errors
+
+
+def sync_packages(root: Path) -> None:
+    _, updates, errors = _package_updates(root, skill_dirs(root))
+    if errors:
+        raise ValueError("\n".join(errors))
+    for rel, data in updates.items():
+        (root / rel).write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
+def check_manifests(root: Path) -> list[str]:
+    loaded, updates, errors = _package_updates(root, skill_dirs(root))
+    for rel in updates:
+        errors.append(f"{rel}: packages out of date (run `python3 scripts/jpocket.py sync-packages`)")
 
     versions = [(rel, loaded[rel].get("version")) for rel in VERSION_FILES if rel in loaded]
     bad = [(rel, v) for rel, v in versions if not isinstance(v, str) or not SEMVER_RE.match(v)]
@@ -281,16 +313,23 @@ def validate(root: Path) -> list[str]:
 
 # --- new / bump --------------------------------------------------------------
 
-def new_skill(root: Path, name: str) -> Path:
-    """Create skills/<name>/SKILL.md from the TEMPLATE file and return its path."""
+def new_skill(root: Path, name: str, group: str | None = None) -> Path:
+    """Create a skill in the requested group, defaulting to a known name prefix."""
     if not NAME_RE.match(name) or len(name) > MAX_NAME:
         raise ValueError(
             f"invalid skill name {name!r}: use lowercase letters, digits and single hyphens, "
             f"at most {MAX_NAME} characters"
         )
-    skill_dir = root / "skills" / name
-    if skill_dir.exists():
-        raise ValueError(f"skills/{name} already exists")
+    if group is None:
+        group = name.partition("-")[0]
+    if group not in PACKAGE_INFO:
+        raise ValueError(f"specify --group with one of {', '.join(PACKAGE_INFO)}")
+    for existing in skill_dirs(root):
+        if existing.name == name:
+            raise ValueError(f"{existing.relative_to(root).as_posix()} already exists")
+    skill_dir = root / "skills" / group / name
+    if skill_dir.exists() or skill_dir.is_symlink():
+        raise ValueError(f"skills/{group}/{name} already exists")
     template = (root / TEMPLATE).read_text(encoding="utf-8")
     skill_dir.mkdir(parents=True)
     path = skill_dir / "SKILL.md"
@@ -481,9 +520,10 @@ def main(argv: list[str] | None = None, root: Path = REPO_ROOT, targets: list[Pa
     sub = parser.add_subparsers(dest="command", required=True)
     p_validate = sub.add_parser("validate", help="check every skill and the plugin manifests")
     p_validate.add_argument("--no-claude", action="store_true", help="skip `claude plugin validate`")
-    p_new = sub.add_parser("new", help="create skills/NAME/SKILL.md from the template")
+    p_new = sub.add_parser("new", help="create skills/GROUP/NAME/SKILL.md from the template")
     p_new.add_argument("name")
-    sub.add_parser("sync-packages", help="refresh marketplace packages from skill name prefixes")
+    p_new.add_argument("--group", choices=PACKAGE_INFO, help="target directory (defaults to the name prefix)")
+    sub.add_parser("sync-packages", help="refresh plugin manifests and marketplaces from skills/GROUP/")
     p_bump = sub.add_parser("bump", help="set the plugin version in every manifest")
     p_bump.add_argument("version")
     p_check = sub.add_parser("check-bump", help="fail if this branch changed skills without bumping the version")
@@ -514,7 +554,7 @@ def main(argv: list[str] | None = None, root: Path = REPO_ROOT, targets: list[Pa
         if args.command == "validate":
             return _cmd_validate(root, use_claude=not args.no_claude)
         if args.command == "new":
-            path = new_skill(root, args.name)
+            path = new_skill(root, args.name, args.group)
             print(f"created {path}")
             print("next: edit the description, then run jpocket.py sync-packages and jpocket.py validate")
             return 0

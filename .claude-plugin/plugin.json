@@ -1,6 +1,6 @@
 {
   "name": "jpocket",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "description": "JPocket: a personal pocket of agent skills, shared by Claude Code and Codex.",
   "author": {
     "name": "jiejiejlj",
@@ -12,5 +12,11 @@
   "keywords": [
     "skills",
     "agent-skills"
+  ],
+  "skills": [
+    "./skills/rule",
+    "./skills/chat",
+    "./skills/audit",
+    "./skills/mgr"
   ]
 }

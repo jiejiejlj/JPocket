@@ -27,12 +27,20 @@ def git(*args):
     return subprocess.check_output(["git", "-C", str(ROOT), *args])
 
 
+def rule_root_at(ref):
+    """The old comparison arm and pre-migration reports still use the flat layout."""
+    grouped = git("ls-tree", "-d", "--name-only", ref, "--", "skills/rule")
+    return "skills/rule" if grouped.strip() else "skills"
+
+
 def snapshot(where, ref):
     # Keep candidate and reference files outside the writable fixture.
-    for item in git("ls-tree", "-r", "--name-only", ref, "--", "skills/").decode().splitlines():
-        if Path(item).parts[1] not in RULES:
+    base = rule_root_at(ref)
+    for item in git("ls-tree", "-r", "--name-only", ref, "--", base + "/").decode().splitlines():
+        relative = Path(item).relative_to(base)
+        if relative.parts[0] not in RULES:
             continue
-        target = where / item
+        target = where / "skills" / relative
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(git("show", f"{ref}:{item}"))
     if any(not (where / "skills" / name / "SKILL.md").is_file() for name in RULES):
@@ -48,7 +56,8 @@ def rule_parts(text):
 
 
 def rules_at(ref):
-    return {number: rule_parts(git("show", f"{ref}:skills/{name}/SKILL.md").decode("utf-8"))
+    base = rule_root_at(ref)
+    return {number: rule_parts(git("show", f"{ref}:{base}/{name}/SKILL.md").decode("utf-8"))
             for name, number in RULES.items()}
 
 
