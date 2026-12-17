@@ -286,6 +286,90 @@ class ValidateRepoTest(TempDirTestCase):
         self.assertEqual(run_main(["validate", "--no-claude"], root=bad), 1)
 
 
+class PackageTest(TempDirTestCase):
+    def setUp(self):
+        super().setUp()
+        names = ["chat-talk", "rule-first", "chat-ask", "mgr-save", "audit-check"]
+        make_repo(self.tmp, {name: skill_md(name) for name in names})
+        self.claude = self.tmp / ".claude-plugin/marketplace.json"
+        self.codex = self.tmp / ".agents/plugins/marketplace.json"
+
+    def catalog(self, path):
+        return json.loads(path.read_text(encoding="utf-8"))
+
+    def test_sync_preserves_full_install_and_partitions_skills_in_both_catalogs(self):
+        paths = [self.claude, self.codex]
+        originals = [self.catalog(path) for path in paths]
+        self.assertEqual(run_main(["sync-packages"], root=self.tmp), 0)
+        for path, original in zip(paths, originals):
+            data = self.catalog(path)
+            self.assertEqual({**data, "plugins": data["plugins"][:1]}, original)
+            entries = data["plugins"][1:]
+            self.assertEqual(len(entries), 4)
+            self.assertEqual({e["name"]: e["skills"] for e in entries}, {
+                "jpocket-chat": ["./chat-ask", "./chat-talk"],
+                "jpocket-rule": ["./rule-first"],
+                "jpocket-mgr": ["./mgr-save"],
+                "jpocket-audit": ["./audit-check"],
+            })
+            for entry in entries:
+                self.assertNotIn("version", entry)
+                if path == self.claude:
+                    self.assertEqual(entry["source"], "./skills")
+                else:
+                    self.assertEqual(entry["source"], {"source": "local", "path": "./skills"})
+                    self.assertEqual(entry["policy"]["installation"], "AVAILABLE")
+        self.assertEqual(jpocket.validate(self.tmp), [])
+        before = [path.read_bytes() for path in paths]
+        self.assertEqual(run_main(["sync-packages"], root=self.tmp), 0)
+        self.assertEqual([path.read_bytes() for path in paths], before)
+
+    def test_unrelated_prefix_does_not_publish_an_extra_plugin(self):
+        self.write_skill("chatty-tool", skill_md("chatty-tool"))
+        self.assertEqual(run_main(["sync-packages"], root=self.tmp), 0)
+        for path in [self.claude, self.codex]:
+            self.assertNotIn("chatty", path.read_text(encoding="utf-8"))
+
+    def test_validate_detects_stale_packages_and_sync_handles_rename(self):
+        self.assertEqual(run_main(["sync-packages"], root=self.tmp), 0)
+        (self.tmp / "skills/rule-first").rename(self.tmp / "skills/chat-first")
+        self.write_skill("chat-first", skill_md("chat-first"))
+        errors = jpocket.validate(self.tmp)
+        for rel in jpocket.MARKETPLACE_FILES:
+            self.assertTrue(any(rel in e and "sync-packages" in e for e in errors), errors)
+        self.assertEqual(run_main(["sync-packages"], root=self.tmp), 0)
+        self.assertEqual(jpocket.validate(self.tmp), [])
+        for path in [self.claude, self.codex]:
+            entries = {e["name"]: e for e in self.catalog(path)["plugins"]}
+            self.assertNotIn("jpocket-rule", entries)
+            self.assertIn("./chat-first", entries["jpocket-chat"]["skills"])
+
+    def test_validate_rejects_broken_catalogs(self):
+        self.assertEqual(run_main(["sync-packages"], root=self.tmp), 0)
+        for path in [self.claude, self.codex]:
+            original = self.catalog(path)
+            for issue, change in {
+                "missing full plugin": lambda entries: entries.pop(0),
+                "missing package": lambda entries: entries.pop(),
+                "duplicate": lambda entries: entries.append(entries[1]),
+                "filtered full plugin": lambda entries: entries[0].update(skills=["./chat-ask"]),
+                "wrong root": lambda entries: entries[1].update(source="./"),
+                "overlap": lambda entries: entries[1]["skills"].extend(entries[2]["skills"]),
+            }.items():
+                with self.subTest(path=path, issue=issue):
+                    data = self.catalog(path)
+                    change(data["plugins"])
+                    write_json(path, data)
+                    self.assertTrue(any(path.name in e for e in jpocket.validate(self.tmp)))
+                    write_json(path, original)
+
+    def test_sync_does_not_partially_update_an_invalid_catalog_pair(self):
+        before = self.claude.read_bytes()
+        self.codex.write_text("{", encoding="utf-8")
+        self.assertEqual(run_main(["sync-packages"], root=self.tmp), 1)
+        self.assertEqual(self.claude.read_bytes(), before)
+
+
 class NewSkillTest(TempDirTestCase):
     def setUp(self) -> None:
         super().setUp()

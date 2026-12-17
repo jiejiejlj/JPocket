@@ -1,13 +1,29 @@
 # JPocket
 
-一个随身携带的 agent skill 口袋：同一份 skill，Claude Code、Codex 以及其他支持 Agent Skills 的工具都能直接安装使用。
+JPocket 是一个适用于 Claude Code、Codex 和其他 Agent Skills 工具的技能合集。装 `jpocket` 可获得全部技能，也可以只装常用的分包。
 
 > **English:** JPocket is a pocket of agent skills packaged as a Claude Code plugin and a Codex plugin from one `skills/` folder.
 > Install it in Claude Code with `/plugin marketplace add jiejiejlj/JPocket` then `/plugin install jpocket@jpocket`,
 > in Codex with `codex plugin marketplace add jiejiejlj/JPocket` then `codex plugin add jpocket@jpocket`,
 > or in any other Agent Skills tool with `npx skills add jiejiejlj/JPocket`.
+> To install selected groups, replace `jpocket@jpocket` with `jpocket-rule@jpocket`, `jpocket-chat@jpocket`, `jpocket-audit@jpocket` or `jpocket-mgr@jpocket`.
+
+## 按任务找技能
+
+| 分包 | 安装名 | 技能 |
+| --- | --- | --- |
+| 工程规则 | `jpocket-rule@jpocket` | [设计深模块](skills/rule-design-deep-modules/SKILL.md) · [比较方案](skills/rule-exhaust-the-design-space/SKILL.md) · [重新设计](skills/rule-redesign-from-first-principles/SKILL.md) · [领域建模](skills/rule-model-the-domain/SKILL.md) · [保证幂等](skills/rule-make-operations-idempotent/SKILL.md) · [简化代码](skills/rule-subtract-before-you-add/SKILL.md) · [迁移旧接口](skills/rule-migrate-callers-then-delete-legacy-apis/SKILL.md) · [防止错误复发](skills/rule-encode-lessons-in-structure/SKILL.md) |
+| 对话协作 | `jpocket-chat@jpocket` | [复述目标](skills/chat-restate-goal/SKILL.md) · [深化要求](skills/chat-sharpen-task/SKILL.md) · [分轮追问](skills/chat-grilling/SKILL.md) · [探索替代方案](skills/chat-explore-alternatives/SKILL.md) · [审议决策](skills/chat-deliberate/SKILL.md) · [重述术语](skills/chat-reframe-terms/SKILL.md) · [简化回复](skills/chat-simplify-reply/SKILL.md) · [交接会话](skills/chat-handoff/SKILL.md) |
+| 项目审核 | `jpocket-audit@jpocket` | [审核智能体指令](skills/audit-agent-docs/SKILL.md) · [核对项目一致性](skills/audit-project-consistency/SKILL.md) |
+| 知识维护 | `jpocket-mgr@jpocket` | [维护领域术语表](skills/mgr-maintain-domain-glossary/SKILL.md) · [记录设计决策](skills/mgr-record-design-decisions/SKILL.md) |
+
+**全量包** `jpocket@jpocket` 保留原调用名。在技能列表里搜 `rule-`、`chat-`、`audit-` 或 `mgr-` 就能缩小范围。
+
+**分包** 各自显示为一个插件，可以任意组合。例如会话交接在全量包里叫 `jpocket:chat-handoff`，在对话包里叫 `jpocket-chat:chat-handoff`。避免同时启用全量包和分包，否则同一个技能会出现两次。
 
 ## 安装
+
+以下命令安装全量包。想按组安装，只需把第二条命令中的 `jpocket@jpocket` 换成表里的安装名。每个客户端只需添加一次 `jpocket` 插件目录。
 
 ### Claude Code
 
@@ -20,7 +36,7 @@
 
 Claude Code 2.1.275 及以上也可以一步完成：`/plugin install jpocket --marketplace jiejiejlj/JPocket`。
 
-装好后 skill 显示为 `jpocket:<skill名>`。
+例如，只装对话协作时运行 `/plugin install jpocket-chat@jpocket`。
 
 ### Codex
 
@@ -29,20 +45,24 @@ codex plugin marketplace add jiejiejlj/JPocket
 codex plugin add jpocket@jpocket
 ```
 
-如果当前版本没有 `codex plugin add`，运行第一条命令后，在 Codex App 的插件列表里安装 JPocket。
+例如，只装工程规则时运行 `codex plugin add jpocket-rule@jpocket`。也可以在 Codex App 的插件列表里选择 JPocket 来源，再选全量包或分包。
 
 在本项目测试的 Codex CLI 0.177.1 中，默认提供给模型的技能列表显示名称和路径，省略描述。想让描述也参与技能选择，可以单次运行 `codex -c features.omit_skill_descriptions=false`。用 `codex features list` 核对本机开关。显示描述仍不能保证规则一定触发。
 
 ### 其他工具
 
+用 `npx skills add jiejiejlj/JPocket --list` 预览分组，再安装所需技能。
+
 ```
 npx skills add jiejiejlj/JPocket
 ```
 
-## 更新
+## 更新和切换
 
-- Claude Code：`claude plugin marketplace update jpocket`，再运行 `claude plugin update jpocket@jpocket`，重启后生效。
-- Codex：`codex plugin marketplace upgrade jpocket`。
+- Claude Code 先运行 `claude plugin marketplace update jpocket`，再按安装名更新插件，例如 `claude plugin update jpocket@jpocket` 或 `claude plugin update jpocket-chat@jpocket`，重启后生效。
+- Codex 运行 `codex plugin marketplace upgrade jpocket`，再开启新会话。
+
+已装全量包的用户可以继续原样使用。要切到分包，先更新插件目录，停用全量包，再安装需要的分包。如果项目指令中写了 `jpocket:` 开头的完整调用名，记得改成对应的分包前缀。
 
 ## 按项目启用知识维护
 
@@ -66,6 +86,7 @@ JPocket 用 `mgr-` 标识管理类 Skill。可以分别告诉 Agent「为这个�
 
 ```
 python3 scripts/jpocket.py new <名字>      # 从模板新建 skill
+python3 scripts/jpocket.py sync-packages   # 新增、改名或移除 skill 后，同步两个插件目录中的分包
 python3 scripts/jpocket.py validate        # 检查所有 skill 和插件清单
 python3 scripts/jpocket.py bump <版本号>    # 同时修改两个 plugin.json 的版本号
 python3 scripts/jpocket.py check-bump      # 和 main 比，检查改了 skill 有没有升版本

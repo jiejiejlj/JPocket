@@ -22,8 +22,10 @@ MAX_DESC = 1024
 SEMVER_RE = re.compile(r"^\d+\.\d+\.\d+$")
 
 VERSION_FILES = (".claude-plugin/plugin.json", "plugin.json")
-MANIFEST_FILES = VERSION_FILES + (".claude-plugin/marketplace.json", ".agents/plugins/marketplace.json")
-MARKETPLACE_FILES = MANIFEST_FILES[len(VERSION_FILES):]
+CLAUDE_MARKETPLACE = ".claude-plugin/marketplace.json"
+CODEX_MARKETPLACE = ".agents/plugins/marketplace.json"
+MARKETPLACE_FILES = (CLAUDE_MARKETPLACE, CODEX_MARKETPLACE)
+MANIFEST_FILES = VERSION_FILES + MARKETPLACE_FILES
 # Not named SKILL.md, so installers that scan the repo never mistake it for a skill.
 TEMPLATE = Path("templates") / "SKILL.md.tmpl"
 
@@ -161,6 +163,39 @@ def check_skill(skill_dir: Path) -> list[str]:
 
 # --- plugin manifests --------------------------------------------------------
 
+PACKAGE_INFO = {
+    "rule": ("工程规则", "设计模块、建模、重构和维护代码时适用的工程原则。"),
+    "chat": ("对话协作", "澄清目标、追问细节、比较方案、调整表达和交接会话。"),
+    "audit": ("项目审核", "按需审核智能体指令和项目资料的一致性。"),
+    "mgr": ("知识维护", "按项目维护领域术语表和设计决策记录。"),
+}
+
+
+def _package_entries(root: Path, rel: str) -> list[dict]:
+    """Each package uses skills/ as its plugin root, so paths start at ./<skill>."""
+    dirs = skill_dirs(root)
+    entries = []
+    for prefix, (label, description) in PACKAGE_INFO.items():
+        paths = [f"./{d.name}" for d in dirs if d.name.startswith(prefix + "-")]
+        if not paths:
+            continue
+        entry = {
+            "name": f"jpocket-{prefix}",
+            "source": "./skills",
+            "displayName": f"JPocket {prefix.title()} · {label}",
+            "description": description,
+            "skills": paths,
+        }
+        if rel == CODEX_MARKETPLACE:
+            entry.update(
+                source={"source": "local", "path": "./skills"},
+                policy={"installation": "AVAILABLE", "authentication": "ON_INSTALL"},
+                category="Productivity",
+            )
+        entries.append(entry)
+    return entries
+
+
 def _load_manifests(root: Path) -> tuple[dict[str, dict], list[str]]:
     loaded: dict[str, dict] = {}
     errors: list[str] = []
@@ -181,26 +216,49 @@ def _load_manifests(root: Path) -> tuple[dict[str, dict], list[str]]:
     return loaded, errors
 
 
+def _catalog_error(rel: str, data: dict) -> str | None:
+    plugins = data.get("plugins")
+    if not isinstance(plugins, list) or not plugins or not isinstance(plugins[0], dict):
+        return f"{rel}: 'plugins' must start with the full jpocket plugin"
+    full = plugins[0]
+    source = "./" if rel == CLAUDE_MARKETPLACE else {"source": "url", "url": "./"}
+    if data.get("name") != "jpocket" or full.get("name") != "jpocket":
+        return f"{rel}: expected jpocket marketplace with jpocket as its first plugin"
+    if full.get("source") != source or "skills" in full:
+        return f"{rel}: jpocket must load all skills from the repository root"
+    return None
+
+
+def sync_packages(root: Path) -> None:
+    """Keep the hand-written marketplace metadata and full entry, regenerate the packages."""
+    loaded, errors = _load_manifests(root)
+    if errors:
+        raise ValueError("\n".join(errors))
+    updates = {}
+    for rel in MARKETPLACE_FILES:
+        data = loaded[rel]
+        if error := _catalog_error(rel, data):
+            raise ValueError(error)
+        entries = _package_entries(root, rel)
+        if data["plugins"][1:] != entries:
+            data["plugins"][1:] = entries
+            updates[root / rel] = json.dumps(data, indent=2, ensure_ascii=False) + "\n"
+    for path, text in updates.items():
+        path.write_text(text, encoding="utf-8")
+
+
 def check_manifests(root: Path) -> list[str]:
     loaded, errors = _load_manifests(root)
-
-    names: list[tuple[str, object]] = []
     for rel in VERSION_FILES:
-        if rel in loaded:
-            names.append((rel, loaded[rel].get("name")))
+        if rel in loaded and loaded[rel].get("name") != "jpocket":
+            errors.append(f"{rel}: expected plugin name 'jpocket'")
     for rel in MARKETPLACE_FILES:
         if rel not in loaded:
             continue
-        plugins = loaded[rel].get("plugins")
-        if not isinstance(plugins, list) or not plugins:
-            errors.append(f"{rel}: 'plugins' must be a non-empty list")
-            continue
-        names.extend((rel, entry.get("name") if isinstance(entry, dict) else None) for entry in plugins)
-    if names:
-        base_rel, base_name = names[0]
-        for rel, name in names[1:]:
-            if name != base_name:
-                errors.append(f"{rel}: plugin name {name!r} does not match {base_name!r} in {base_rel}")
+        if error := _catalog_error(rel, loaded[rel]):
+            errors.append(error)
+        elif loaded[rel]["plugins"][1:] != _package_entries(root, rel):
+            errors.append(f"{rel}: packages out of date (run `python3 scripts/jpocket.py sync-packages`)")
 
     versions = [(rel, loaded[rel].get("version")) for rel in VERSION_FILES if rel in loaded]
     bad = [(rel, v) for rel, v in versions if not isinstance(v, str) or not SEMVER_RE.match(v)]
@@ -407,7 +465,7 @@ def _cmd_validate(root: Path, use_claude: bool) -> int:
         return 1
     if use_claude and shutil.which("claude"):
         proc = subprocess.run(
-            ["claude", "plugin", "validate", str(root)], capture_output=True, text=True
+            ["claude", "plugin", "validate", str(root)], capture_output=True, encoding="utf-8"
         )
         if proc.returncode != 0:
             sys.stderr.write(proc.stdout + proc.stderr)
@@ -425,6 +483,7 @@ def main(argv: list[str] | None = None, root: Path = REPO_ROOT, targets: list[Pa
     p_validate.add_argument("--no-claude", action="store_true", help="skip `claude plugin validate`")
     p_new = sub.add_parser("new", help="create skills/NAME/SKILL.md from the template")
     p_new.add_argument("name")
+    sub.add_parser("sync-packages", help="refresh marketplace packages from skill name prefixes")
     p_bump = sub.add_parser("bump", help="set the plugin version in every manifest")
     p_bump.add_argument("version")
     p_check = sub.add_parser("check-bump", help="fail if this branch changed skills without bumping the version")
@@ -457,7 +516,11 @@ def main(argv: list[str] | None = None, root: Path = REPO_ROOT, targets: list[Pa
         if args.command == "new":
             path = new_skill(root, args.name)
             print(f"created {path}")
-            print("next: edit the description, then run: python3 scripts/jpocket.py validate")
+            print("next: edit the description, then run jpocket.py sync-packages and jpocket.py validate")
+            return 0
+        if args.command == "sync-packages":
+            sync_packages(root)
+            print("ok: marketplace packages match skills/")
             return 0
         if args.command == "bump":
             bump(root, args.version)

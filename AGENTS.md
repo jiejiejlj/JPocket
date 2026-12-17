@@ -7,6 +7,7 @@ JPocket 是一个 agent skill 合集，同时是 Claude Code 插件、Codex 插�
 - `skills/<名字>/SKILL.md`：**唯一的内容来源**。不要把 skill 复制到别处。
 - `.claude-plugin/plugin.json`、`plugin.json`：插件清单，各写一份版本号。
 - `.claude-plugin/marketplace.json`、`.agents/plugins/marketplace.json`：插件目录，不写版本号。
+  第一项是全量包 `jpocket`，后面的分包由 `sync-packages` 生成。分包以 `./skills` 为根目录，按 `rule-`、`chat-`、`audit-`、`mgr-` 前缀选择技能。其他技能只进全量包。分包名称和说明维护在 `scripts/jpocket.py` 的 `PACKAGE_INFO`。
 - `templates/SKILL.md.tmpl`：新建 skill 的模板。故意不叫 `SKILL.md`，免得安装工具把它当成 skill。
 - `scripts/jpocket.py`：管理脚本，只用 Python 3.9+ 标准库。
 
@@ -15,7 +16,7 @@ JPocket 是一个 agent skill 合集，同时是 Claude Code 插件、Codex 插�
 1. `python3 scripts/jpocket.py new <名字>`：从模板生成 `skills/<名字>/SKILL.md`。
 2. 写 `description`：说清楚这个 skill 做什么，以及 agent **什么时候**该用它。工具靠这句话决定是否触发。
 3. 写正文：给 agent 的分步说明。
-4. `python3 scripts/jpocket.py validate`：检查格式和清单。
+4. 新增、改名或移除 skill 后，运行 `python3 scripts/jpocket.py sync-packages`，并更新 README 的「按任务找技能」。运行 `python3 scripts/jpocket.py validate` 检查格式和清单。
 5. `python3 scripts/jpocket.py bump <新版本号>`：**只要改了 skill 就升版本**，否则已经安装的人收不到更新。
    规则从严：除了 `.github/`、`docs/`、`scripts/`、`templates/`、`tests/` 和 `.gitignore`、`AGENTS.md`、`CLAUDE.md`、`LICENSE`、`README.md`，
    改了其他任何文件都要升，新版本号必须比旧的大（按数字比，0.9.0 → 0.10.0 算变大）。名单在 `scripts/jpocket.py` 的 `NO_BUMP_PATHS`。
