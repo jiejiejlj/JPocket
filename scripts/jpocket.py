@@ -26,12 +26,12 @@ CLAUDE_MARKETPLACE = ".claude-plugin/marketplace.json"
 CODEX_MARKETPLACE = ".agents/plugins/marketplace.json"
 MARKETPLACE_FILES = (CLAUDE_MARKETPLACE, CODEX_MARKETPLACE)
 MANIFEST_FILES = VERSION_FILES + MARKETPLACE_FILES
+# Only top-level domains are installable. Subfolders organize the same package.
 PACKAGE_INFO = {
-    "rule": ("工程规则", "设计模块、建模、重构和维护代码时适用的工程原则。"),
-    "chat": ("对话协作", "澄清目标、追问细节、比较方案、调整表达和交接会话。"),
-    "audit": ("项目审核", "按需审核智能体指令和项目资料的一致性。"),
-    "mgr": ("知识维护", "按项目维护领域术语表和设计决策记录。"),
+    "dev": ("开发工作", "开发中的对话协作、工程设计、项目审核和知识维护。"),
+    "daily": ("日常使用", "日常沟通、写作和资料整理等任务。"),
 }
+DEV_SHORTCUTS = ("rule", "chat", "audit", "mgr", "plan")
 # Not named SKILL.md, so installers that scan the repo never mistake it for a skill.
 TEMPLATE = Path("templates") / "SKILL.md.tmpl"
 
@@ -131,8 +131,15 @@ def _subdirs(folder: Path) -> list[Path]:
 
 
 def skill_dirs(root: Path) -> list[Path]:
-    """Skills are the direct children of their package directories."""
-    return [d for group in PACKAGE_INFO for d in _subdirs(root / "skills" / group)]
+    """Find skill folders under either domain, leaving empty categories unpublished."""
+    dirs = []
+    for domain in PACKAGE_INFO:
+        base = root / "skills" / domain
+        for path in base.rglob("SKILL.md"):
+            parts = path.relative_to(base).parts
+            if len(parts) > 1 and not any(p.startswith(".") for p in parts) and path.is_file():
+                dirs.append(path.parent)
+    return sorted(dirs, key=lambda d: d.as_posix())
 
 
 def _layout_errors(root: Path, dirs: list[Path]) -> list[str]:
@@ -141,22 +148,25 @@ def _layout_errors(root: Path, dirs: list[Path]) -> list[str]:
         errors.append("plugin.json would override the grouped skills in .codex-plugin/plugin.json")
     for group in _subdirs(root / "skills"):
         if group.name not in PACKAGE_INFO:
-            errors.append(f"skills/{group.name}: expected a package directory from {', '.join(PACKAGE_INFO)}")
+            errors.append(f"skills/{group.name}: expected a domain from {', '.join(PACKAGE_INFO)}")
     seen = {}
+    folders = set(dirs)
     for d in dirs:
         label = d.relative_to(root).as_posix()
+        if any(parent in folders for parent in d.parents):
+            errors.append(f"{label}: skills cannot be nested inside another skill")
         if d.name in seen:
             errors.append(f"{label}: duplicate skill name, also in {seen[d.name]}")
         seen[d.name] = label
     expected = {d / "SKILL.md" for d in dirs}
     for path in (root / "skills").rglob("SKILL.md"):
         if path not in expected:
-            errors.append(f"{path.relative_to(root).as_posix()}: expected skills/<group>/<name>/SKILL.md")
+            errors.append(f"{path.relative_to(root).as_posix()}: expected skills/<domain>/.../<name>/SKILL.md")
     return errors
 
 
 def check_skill(skill_dir: Path) -> list[str]:
-    label = f"skills/{skill_dir.parent.name}/{skill_dir.name}"
+    label = skill_dir.as_posix()
     skill_md = skill_dir / "SKILL.md"
     if not skill_md.is_file():
         return [f"{label}: missing SKILL.md"]
@@ -192,11 +202,13 @@ def check_skill(skill_dir: Path) -> list[str]:
 
 # --- plugin manifests --------------------------------------------------------
 
-def _package_entries(groups: dict[str, list[str]], rel: str) -> list[dict]:
-    """Use the category folder as the plugin root so installs only ship that group."""
+def _package_entries(dirs: list[Path], rel: str) -> list[dict]:
+    """Each entry lists the skills below its source, relative to that source."""
     entries = []
-    for group, paths in groups.items():
-        label, description = PACKAGE_INFO[group]
+    for group, (label, description) in PACKAGE_INFO.items():
+        paths = [f"./{d.relative_to(group).as_posix()}" for d in dirs if d.parts[0] == group]
+        if not paths:
+            continue
         source = f"./skills/{group}"
         entry = {
             "name": f"jpocket-{group}",
@@ -252,12 +264,11 @@ def _package_updates(root: Path, dirs: list[Path]) -> tuple[dict, dict, list[str
     """Derive full and individual plugin paths together, without changing files."""
     loaded, errors = _load_manifests(root)
     errors.extend(_layout_errors(root, dirs))
-    groups: dict[str, list[str]] = {}
-    for d in dirs:
-        groups.setdefault(d.parent.name, []).append(f"./{d.name}")
-
+    relative = [d.relative_to(root / "skills") for d in dirs]
     updates: dict[str, dict] = {}
-    paths = [f"./skills/{group}" for group in groups]
+    # The full plugin scans the containing directories. Individual skill paths
+    # belong to the domain entries so the skills CLI groups them by domain.
+    paths = sorted({f"./skills/{d.parent.as_posix()}" for d in relative})
     for rel in VERSION_FILES:
         if rel not in loaded:
             continue
@@ -273,7 +284,7 @@ def _package_updates(root: Path, dirs: list[Path]) -> tuple[dict, dict, list[str
         if error := _catalog_error(rel, data):
             errors.append(error)
             continue
-        entries = _package_entries(groups, rel)
+        entries = _package_entries(relative, rel)
         if data["plugins"][1:] != entries:
             updates[rel] = {**data, "plugins": [data["plugins"][0], *entries]}
     return loaded, updates, errors
@@ -322,12 +333,20 @@ def new_skill(root: Path, name: str, group: str | None = None) -> Path:
         )
     if group is None:
         group = name.partition("-")[0]
-    if group not in PACKAGE_INFO:
-        raise ValueError(f"specify --group with one of {', '.join(PACKAGE_INFO)}")
+    if group in DEV_SHORTCUTS:
+        group = f"dev/{group}"
+    parts = group.split("/")
+    if parts[0] not in PACKAGE_INFO or not all(NAME_RE.fullmatch(part) for part in parts):
+        raise ValueError("specify --group dev or daily, optionally with subfolders such as dev/plan")
+    parent = root / "skills"
+    for part in parts:
+        parent = parent / part
+        if parent.is_symlink() or (parent / "SKILL.md").exists():
+            raise ValueError(f"invalid group directory: {parent}")
     for existing in skill_dirs(root):
         if existing.name == name:
             raise ValueError(f"{existing.relative_to(root).as_posix()} already exists")
-    skill_dir = root / "skills" / group / name
+    skill_dir = parent / name
     if skill_dir.exists() or skill_dir.is_symlink():
         raise ValueError(f"skills/{group}/{name} already exists")
     template = (root / TEMPLATE).read_text(encoding="utf-8")
@@ -522,8 +541,8 @@ def main(argv: list[str] | None = None, root: Path = REPO_ROOT, targets: list[Pa
     p_validate.add_argument("--no-claude", action="store_true", help="skip `claude plugin validate`")
     p_new = sub.add_parser("new", help="create skills/GROUP/NAME/SKILL.md from the template")
     p_new.add_argument("name")
-    p_new.add_argument("--group", choices=PACKAGE_INFO, help="target directory (defaults to the name prefix)")
-    sub.add_parser("sync-packages", help="refresh plugin manifests and marketplaces from skills/GROUP/")
+    p_new.add_argument("--group", help="directory under skills/, e.g. dev/plan or daily")
+    sub.add_parser("sync-packages", help="refresh plugin manifests and marketplaces from skills/")
     p_bump = sub.add_parser("bump", help="set the plugin version in every manifest")
     p_bump.add_argument("version")
     p_check = sub.add_parser("check-bump", help="fail if this branch changed skills without bumping the version")

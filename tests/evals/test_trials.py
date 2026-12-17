@@ -12,7 +12,7 @@ from unittest.mock import patch
 from claude_cases import case_files
 from report import summarize, verdict
 from run import (CASES, HERE, ROOT, RULES, check_case, git, main, readings, rule_parts,
-                 rule_root_at, rules_at, snapshot, user_level_rules, user_skill_folders)
+                 rule_dirs_at, rules_at, snapshot, user_level_rules, user_skill_folders)
 
 IDEMPOTENT = "rule-make-operations-idempotent"
 MIGRATE = "rule-migrate-callers-then-delete-legacy-apis"
@@ -46,7 +46,7 @@ def document(number):
 
 
 def committed(name):
-    return git("show", f"HEAD:{rule_root_at('HEAD')}/{name}/SKILL.md").decode("utf-8")
+    return git("show", f"HEAD:{rule_dirs_at('HEAD')[name]}/SKILL.md").decode("utf-8")
 
 
 def record(folder, events, arm, **meta):
@@ -73,7 +73,7 @@ def without_codex(session):
 
 class TrialTests(unittest.TestCase):
     def test_old_and_grouped_revisions_use_the_same_trial_layout(self):
-        for base in ("skills", "skills/rule"):
+        for base in ("skills", "skills/rule", "skills/dev/rule"):
             with self.subTest(base=base), tempfile.TemporaryDirectory() as folder:
                 files = {f"{base}/{name}/SKILL.md": document(n) for n, name in NAMES.items()}
                 files[f"{base}/{IDEMPOTENT}/references/example.md"] = "reference"
@@ -81,9 +81,7 @@ class TrialTests(unittest.TestCase):
                 def fake_git(command, *args):
                     if command == "show":
                         return files[args[0].split(":", 1)[1]].encode()
-                    if "-d" in args:
-                        return b"skills/rule\n" if base == "skills/rule" else b""
-                    return "\n".join(files).encode()
+                    return "\0".join(path for path in files if path.startswith(args[-1])).encode()
 
                 with patch("run.git", side_effect=fake_git), patch("run.RULES", {v: k for k, v in NAMES.items()}):
                     snapshot(Path(folder), "ref")
@@ -151,7 +149,7 @@ class TrialTests(unittest.TestCase):
             agents, codex, missing = (Path(tmp) / name for name in ("agents", "codex", "missing"))
             self.assertEqual(user_level_rules([agents, codex, missing]), [])
             (agents / "other-skill").mkdir(parents=True)
-            (agents / IDEMPOTENT).symlink_to(ROOT / "skills" / "rule" / IDEMPOTENT)
+            (agents / IDEMPOTENT).symlink_to(ROOT / "skills" / "dev" / "rule" / IDEMPOTENT)
             (codex / SUBTRACT).mkdir(parents=True)
             self.assertEqual(user_level_rules([agents, codex, missing]), [IDEMPOTENT, SUBTRACT])
 
@@ -236,11 +234,11 @@ class TrialTests(unittest.TestCase):
         self.assertEqual(rule_parts(text), (description, ["# Title", "First.", "Indented."]))
 
     def test_read_requires_successful_output(self):
-        text = (ROOT / "skills" / "rule" / IDEMPOTENT / "SKILL.md").read_text()
+        text = (ROOT / "skills" / "dev" / "rule" / IDEMPOTENT / "SKILL.md").read_text()
         rules = {3: rule_parts(text)}
         events = [
             {"type": "item.completed", "item": {"type": "agent_message", "text": text}},
-            cmd(f"skills/rule/{IDEMPOTENT}/SKILL.md"),
+            cmd(f"skills/dev/rule/{IDEMPOTENT}/SKILL.md"),
             cmd(text, exit_code=1),
         ]
         self.assertEqual(readings(events, rules), ({}, {}, None))

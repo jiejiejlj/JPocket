@@ -1,6 +1,6 @@
 {
   "name": "jpocket",
-  "description": "JPocket 支持全量安装，也可按工程规则、对话协作、项目审核和知识维护分包安装。",
+  "description": "JPocket 支持全量安装，也可按使用领域选择技能包。",
   "owner": {
     "name": "jiejiejlj",
     "url": "https://github.com/jiejiejlj"
@@ -10,58 +10,34 @@
       "name": "jpocket",
       "source": "./",
       "displayName": "JPocket · 全部技能",
-      "description": "一次安装所有技能。按 rule-、chat-、audit- 或 mgr- 前缀查找。"
+      "description": "一次安装 JPocket 各领域的全部技能。"
     },
     {
-      "name": "jpocket-rule",
-      "source": "./skills/rule",
-      "displayName": "JPocket Rule · 工程规则",
-      "description": "设计模块、建模、重构和维护代码时适用的工程原则。",
+      "name": "jpocket-dev",
+      "source": "./skills/dev",
+      "displayName": "JPocket Dev · 开发工作",
+      "description": "开发中的对话协作、工程设计、项目审核和知识维护。",
       "skills": [
-        "./rule-design-deep-modules",
-        "./rule-encode-lessons-in-structure",
-        "./rule-exhaust-the-design-space",
-        "./rule-make-operations-idempotent",
-        "./rule-migrate-callers-then-delete-legacy-apis",
-        "./rule-model-the-domain",
-        "./rule-redesign-from-first-principles",
-        "./rule-subtract-before-you-add"
-      ]
-    },
-    {
-      "name": "jpocket-chat",
-      "source": "./skills/chat",
-      "displayName": "JPocket Chat · 对话协作",
-      "description": "澄清目标、追问细节、比较方案、调整表达和交接会话。",
-      "skills": [
-        "./chat-deliberate",
-        "./chat-explore-alternatives",
-        "./chat-grilling",
-        "./chat-handoff",
-        "./chat-reframe-terms",
-        "./chat-restate-goal",
-        "./chat-sharpen-task",
-        "./chat-simplify-reply"
-      ]
-    },
-    {
-      "name": "jpocket-audit",
-      "source": "./skills/audit",
-      "displayName": "JPocket Audit · 项目审核",
-      "description": "按需审核智能体指令和项目资料的一致性。",
-      "skills": [
-        "./audit-agent-docs",
-        "./audit-project-consistency"
-      ]
-    },
-    {
-      "name": "jpocket-mgr",
-      "source": "./skills/mgr",
-      "displayName": "JPocket Mgr · 知识维护",
-      "description": "按项目维护领域术语表和设计决策记录。",
-      "skills": [
-        "./mgr-maintain-domain-glossary",
-        "./mgr-record-design-decisions"
+        "./audit/audit-agent-docs",
+        "./audit/audit-project-consistency",
+        "./chat/chat-deliberate",
+        "./chat/chat-explore-alternatives",
+        "./chat/chat-grilling",
+        "./chat/chat-handoff",
+        "./chat/chat-reframe-terms",
+        "./chat/chat-restate-goal",
+        "./chat/chat-sharpen-task",
+        "./chat/chat-simplify-reply",
+        "./mgr/mgr-maintain-domain-glossary",
+        "./mgr/mgr-record-design-decisions",
+        "./rule/rule-design-deep-modules",
+        "./rule/rule-encode-lessons-in-structure",
+        "./rule/rule-exhaust-the-design-space",
+        "./rule/rule-make-operations-idempotent",
+        "./rule/rule-migrate-callers-then-delete-legacy-apis",
+        "./rule/rule-model-the-domain",
+        "./rule/rule-redesign-from-first-principles",
+        "./rule/rule-subtract-before-you-add"
       ]
     }
   ]

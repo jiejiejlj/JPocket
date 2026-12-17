@@ -31,7 +31,7 @@ def write_json(path: Path, data) -> None:
 
 
 def make_repo(root: Path, skills: dict[str, str], version: str = "0.1.0") -> Path:
-    """Create a grouped repo. Bare fixture names go in chat/."""
+    """Create a grouped repo. Bare fixture names go in dev/chat/."""
     write_json(root / ".claude-plugin/plugin.json", {"name": "jpocket", "version": version})
     write_json(root / ".codex-plugin/plugin.json", {"name": "jpocket", "version": version})
     write_json(
@@ -44,7 +44,7 @@ def make_repo(root: Path, skills: dict[str, str], version: str = "0.1.0") -> Pat
     )
     (root / "skills").mkdir(exist_ok=True)
     for name, text in skills.items():
-        d = root / "skills" / (name if "/" in name else f"chat/{name}")
+        d = root / "skills" / (name if "/" in name else f"dev/chat/{name}")
         d.mkdir(parents=True, exist_ok=True)
         (d / "SKILL.md").write_text(text, encoding="utf-8")
     jpocket.sync_packages(root)
@@ -65,7 +65,7 @@ class TempDirTestCase(unittest.TestCase):
         self._tmp.cleanup()
 
     def write_skill(self, dir_name: str, text: str) -> Path:
-        d = self.tmp / "skills" / "chat" / dir_name
+        d = self.tmp / "skills" / "dev" / "chat" / dir_name
         d.mkdir(parents=True, exist_ok=True)
         (d / "SKILL.md").write_text(text, encoding="utf-8")
         return d
@@ -193,7 +193,7 @@ class CheckSkillTest(TempDirTestCase):
         self.assertIn("TODO", errors[0])
 
     def test_missing_skill_md(self):
-        d = self.tmp / "skills" / "chat" / "foo"
+        d = self.tmp / "skills" / "dev" / "chat" / "foo"
         d.mkdir(parents=True)
         errors = jpocket.check_skill(d)
         self.assertEqual(len(errors), 1)
@@ -228,7 +228,7 @@ class ValidateRepoTest(TempDirTestCase):
     def test_versions_must_match(self):
         make_repo(self.tmp, {"foo": skill_md("foo")})
         write_json(self.tmp / ".codex-plugin/plugin.json",
-                   {"name": "jpocket", "version": "0.2.0", "skills": ["./skills/chat"]})
+                   {"name": "jpocket", "version": "0.2.0", "skills": ["./skills/dev/chat"]})
         errors = jpocket.validate(self.tmp)
         self.assertEqual(len(errors), 1)
         self.assertIn("0.1.0", errors[0])
@@ -291,7 +291,8 @@ class ValidateRepoTest(TempDirTestCase):
 class PackageTest(TempDirTestCase):
     def setUp(self):
         super().setUp()
-        names = ["chat/chat-talk", "rule/rule-first", "chat/chat-ask", "mgr/mgr-save", "audit/audit-check"]
+        names = ["dev/chat/chat-talk", "dev/rule/rule-first", "dev/chat/chat-ask",
+                 "dev/mgr/mgr-save", "dev/audit/audit-check"]
         make_repo(self.tmp, {name: skill_md(Path(name).name) for name in names})
         self.claude = self.tmp / ".claude-plugin/marketplace.json"
         self.codex = self.tmp / ".agents/plugins/marketplace.json"
@@ -311,21 +312,18 @@ class PackageTest(TempDirTestCase):
             data = self.catalog(path)
             self.assertEqual({**data, "plugins": data["plugins"][:1]}, original)
             entries = data["plugins"][1:]
-            self.assertEqual(len(entries), 4)
-            self.assertEqual({e["name"]: e["skills"] for e in entries}, {
-                "jpocket-chat": ["./chat-ask", "./chat-talk"],
-                "jpocket-rule": ["./rule-first"],
-                "jpocket-mgr": ["./mgr-save"],
-                "jpocket-audit": ["./audit-check"],
-            })
-            for entry in entries:
-                self.assertNotIn("version", entry)
-                group = entry["name"].removeprefix("jpocket-")
-                if path == self.claude:
-                    self.assertEqual(entry["source"], f"./skills/{group}")
-                else:
-                    self.assertEqual(entry["source"], {"source": "local", "path": f"./skills/{group}"})
-                    self.assertEqual(entry["policy"]["installation"], "AVAILABLE")
+            self.assertEqual([e["name"] for e in entries], ["jpocket-dev"])
+            entry = entries[0]
+            self.assertEqual(entry["skills"], [
+                "./audit/audit-check", "./chat/chat-ask", "./chat/chat-talk",
+                "./mgr/mgr-save", "./rule/rule-first",
+            ])
+            self.assertNotIn("version", entry)
+            if path == self.claude:
+                self.assertEqual(entry["source"], "./skills/dev")
+            else:
+                self.assertEqual(entry["source"], {"source": "local", "path": "./skills/dev"})
+                self.assertEqual(entry["policy"]["installation"], "AVAILABLE")
         self.assertEqual(jpocket.validate(self.tmp), [])
         before = [path.read_bytes() for path in paths]
         self.assertEqual(run_main(["sync-packages"], root=self.tmp), 0)
@@ -335,19 +333,52 @@ class PackageTest(TempDirTestCase):
         for rel in jpocket.VERSION_FILES:
             path = self.tmp / rel
             data = self.catalog(path)
-            self.assertCountEqual(data["skills"], ["./skills/chat", "./skills/rule", "./skills/mgr", "./skills/audit"])
+            self.assertCountEqual(data["skills"], [
+                "./skills/dev/chat", "./skills/dev/rule", "./skills/dev/audit", "./skills/dev/mgr",
+            ])
             data["skills"].pop()
             write_json(path, data)
             self.assertTrue(any(rel in e for e in jpocket.validate(self.tmp)))
             jpocket.sync_packages(self.tmp)
             self.assertEqual(jpocket.validate(self.tmp), [])
 
+    def test_domains_follow_files_and_skip_empty_folders(self):
+        daily = self.tmp / "skills/daily"
+        daily.mkdir()
+        (daily / ".gitkeep").touch()
+        plan = self.tmp / "skills/dev/plan"
+        plan.mkdir()
+        self.assertEqual(jpocket.validate(self.tmp), [])
+        for path in (self.claude, self.codex):
+            self.assertNotIn("jpocket-daily", [e["name"] for e in self.catalog(path)["plugins"]])
+
+        for folder in [daily / "note", daily / "writing/shorten", plan / "break-down"]:
+            folder.mkdir(parents=True)
+            (folder / "SKILL.md").write_text(skill_md(folder.name), encoding="utf-8")
+        jpocket.sync_packages(self.tmp)
+        self.assertEqual(jpocket.validate(self.tmp), [])
+        for path in (self.claude, self.codex):
+            entries = {e["name"]: e for e in self.catalog(path)["plugins"]}
+            self.assertEqual(entries["jpocket-daily"]["skills"], ["./note", "./writing/shorten"])
+            self.assertIn("./plan/break-down", entries["jpocket-dev"]["skills"])
+            self.assertNotIn("./note", entries["jpocket-dev"]["skills"])
+            self.assertEqual(set(entries), {"jpocket", "jpocket-dev", "jpocket-daily"})
+            source = entries["jpocket-daily"]["source"]
+            self.assertEqual(source if path == self.claude else source["path"], "./skills/daily")
+        for rel in jpocket.VERSION_FILES:
+            paths = self.catalog(self.tmp / rel)["skills"]
+            self.assertEqual(len(paths), 7)
+            self.assertIn("./skills/daily/writing", paths)
+            self.assertIn("./skills/daily", paths)
+            self.assertIn("./skills/dev/plan", paths)
+
     def test_portable_manifest_would_shadow_codex_group_paths(self):
         write_json(self.tmp / "plugin.json", {"name": "jpocket", "version": "0.1.0"})
         self.assertTrue(any("plugin.json" in e for e in jpocket.validate(self.tmp)))
 
     def test_directory_alone_assigns_membership_and_empty_group_is_removed(self):
-        (self.tmp / "skills/rule/rule-first").rename(self.tmp / "skills/chat/rule-first")
+        (self.tmp / "skills/daily").mkdir()
+        (self.tmp / "skills/dev/rule/rule-first").rename(self.tmp / "skills/daily/rule-first")
         self.write_skill("no-prefix", skill_md("no-prefix"))
         errors = jpocket.validate(self.tmp)
         for rel in jpocket.MANIFEST_FILES:
@@ -356,14 +387,14 @@ class PackageTest(TempDirTestCase):
         self.assertEqual(jpocket.validate(self.tmp), [])
         for path in [self.claude, self.codex]:
             entries = {e["name"]: e for e in self.catalog(path)["plugins"]}
-            self.assertNotIn("jpocket-rule", entries)
-            self.assertIn("./rule-first", entries["jpocket-chat"]["skills"])
-            self.assertIn("./no-prefix", entries["jpocket-chat"]["skills"])
+            self.assertEqual(entries["jpocket-daily"]["skills"], ["./rule-first"])
+            self.assertNotIn("./rule/rule-first", entries["jpocket-dev"]["skills"])
+            self.assertIn("./chat/no-prefix", entries["jpocket-dev"]["skills"])
         for rel in jpocket.VERSION_FILES:
-            self.assertNotIn("./skills/rule", self.catalog(self.tmp / rel)["skills"])
+            self.assertNotIn("./skills/dev/rule", self.catalog(self.tmp / rel)["skills"])
 
     def test_reject_unclassified_or_duplicate_skills_before_sync(self):
-        for rel in ("chat-talk", "other/other-task", "audit/chat-talk", "rule/rule-first/extra"):
+        for rel in ("chat-talk", "other/other-task", "daily/chat-talk", "dev/rule/rule-first/extra"):
             with self.subTest(rel=rel):
                 skill = self.tmp / "skills" / rel
                 skill.mkdir(parents=True)
@@ -385,7 +416,7 @@ class PackageTest(TempDirTestCase):
                 "duplicate": lambda entries: entries.append(entries[1]),
                 "filtered full plugin": lambda entries: entries[0].update(skills=["./chat-ask"]),
                 "wrong root": lambda entries: entries[1].update(source="./"),
-                "overlap": lambda entries: entries[1]["skills"].extend(entries[2]["skills"]),
+                "outside domain": lambda entries: entries[1]["skills"].append("../daily/note"),
             }.items():
                 with self.subTest(path=path, issue=issue):
                     data = self.catalog(path)
@@ -411,7 +442,7 @@ class NewSkillTest(TempDirTestCase):
 
     def test_new_skill_creates_from_template(self):
         path = jpocket.new_skill(self.tmp, "my-skill", group="chat")
-        self.assertEqual(path, self.tmp / "skills" / "chat" / "my-skill" / "SKILL.md")
+        self.assertEqual(path, self.tmp / "skills" / "dev" / "chat" / "my-skill" / "SKILL.md")
         text = path.read_text(encoding="utf-8")
         self.assertEqual(jpocket.parse_frontmatter(text)["name"], "my-skill")
         self.assertIn("# my-skill", text)
@@ -428,6 +459,16 @@ class NewSkillTest(TempDirTestCase):
         for group in (None, "unknown", "../escape"):
             with self.assertRaisesRegex(ValueError, "group"):
                 jpocket.new_skill(self.tmp, "plain", group=group)
+
+    def test_new_accepts_domain_or_nested_group_without_escaping(self):
+        for group in ("daily", "daily/writing", "dev/plan"):
+            name = group.split("/")[-1] + "-example"
+            self.assertEqual(run_main(["new", name, "--group", group], root=self.tmp), 0)
+            self.assertTrue((self.tmp / "skills" / group / name / "SKILL.md").is_file())
+        for bad in ("dev/../outside", "daily//other", "dev/./group", "dev/.secret", "dev/plan/../../..",
+                    "dev\\..\\escape", "daily/daily-example", "work/team"):
+            with self.subTest(group=bad), self.assertRaises(ValueError):
+                jpocket.new_skill(self.tmp, "example", group=bad)
 
     def test_new_skill_rejects_bad_names(self):
         for bad in ["My-Skill", "my skill", "技能", "-a", "a" * 65, "../escape"]:
@@ -450,7 +491,7 @@ class BumpTest(TempDirTestCase):
         make_repo(self.tmp, {"foo": skill_md("foo")})
         write_json(
             self.tmp / ".codex-plugin/plugin.json",
-            {"name": "jpocket", "version": "0.1.0", "skills": ["./skills/chat"], "description": "中文"},
+            {"name": "jpocket", "version": "0.1.0", "skills": ["./skills/dev/chat"], "description": "中文"},
         )
         self.marketplaces = {
             rel: (self.tmp / rel).read_bytes() for rel in jpocket.MANIFEST_FILES if rel not in jpocket.VERSION_FILES
@@ -459,7 +500,7 @@ class BumpTest(TempDirTestCase):
     def test_bump_updates_both_versions(self):
         jpocket.bump(self.tmp, "0.2.0")
         for rel in jpocket.VERSION_FILES:
-            expected = {"name": "jpocket", "version": "0.2.0", "skills": ["./skills/chat"]}
+            expected = {"name": "jpocket", "version": "0.2.0", "skills": ["./skills/dev/chat"]}
             if rel == ".codex-plugin/plugin.json":
                 expected["description"] = "中文"
             self.assertEqual(json.loads((self.tmp / rel).read_text(encoding="utf-8")), expected)
@@ -490,7 +531,7 @@ class MainNewBumpTest(TempDirTestCase):
         (self.tmp / "templates").mkdir()
         shutil.copy(jpocket.REPO_ROOT / jpocket.TEMPLATE, self.tmp / jpocket.TEMPLATE)
         self.assertEqual(run_main(["new", "x-y", "--group", "mgr"], root=self.tmp), 0)
-        self.assertTrue((self.tmp / "skills" / "mgr" / "x-y" / "SKILL.md").is_file())
+        self.assertTrue((self.tmp / "skills" / "dev" / "mgr" / "x-y" / "SKILL.md").is_file())
         self.assertEqual(run_main(["new", "x-y", "--group", "mgr"], root=self.tmp), 1)
         self.assertEqual(run_main(["bump", "9.9.9"], root=self.tmp), 0)
         manifest = json.loads((self.tmp / ".codex-plugin/plugin.json").read_text(encoding="utf-8"))
@@ -503,7 +544,7 @@ class LinkTest(TempDirTestCase):
         super().setUp()
         self.root = self.tmp / "repo"
         self.root.mkdir()
-        make_repo(self.root, {"chat/foo": skill_md("foo"), "rule/bar": skill_md("bar")})
+        make_repo(self.root, {"dev/chat/foo": skill_md("foo"), "dev/rule/bar": skill_md("bar")})
         self.t1 = self.tmp / "home" / ".claude" / "skills"
         self.t2 = self.tmp / "home" / ".agents" / "skills"
 
@@ -518,7 +559,7 @@ class LinkTest(TempDirTestCase):
             for group, name in (("chat", "foo"), ("rule", "bar")):
                 dest = target / name
                 self.assertTrue(dest.is_symlink(), dest)
-                self.assertEqual(dest.resolve(), (self.root / "skills" / group / name).resolve())
+                self.assertEqual(dest.resolve(), (self.root / "skills" / "dev" / group / name).resolve())
 
     def test_link_is_idempotent(self):
         jpocket.link(self.root, [self.t1, self.t2])
@@ -565,7 +606,7 @@ class LinkTest(TempDirTestCase):
     def test_unlink_removes_relative_repo_links(self):
         self.t1.mkdir(parents=True)
         rel_link = self.t1 / "foo"
-        os.symlink(os.path.relpath(self.root / "skills" / "chat" / "foo", self.t1), rel_link)
+        os.symlink(os.path.relpath(self.root / "skills" / "dev" / "chat" / "foo", self.t1), rel_link)
         self.assertEqual(jpocket.unlink(self.root, [self.t1]), [rel_link])
 
     def test_main_link_uses_given_targets(self):
@@ -624,7 +665,7 @@ class GitHelpersTest(GitRepoTestCase):
 
     def test_changed_files_since_merge_base(self):
         git(self.root, "checkout", "-q", "-b", "feature")
-        (self.root / "skills/chat/a/SKILL.md").write_text(skill_md("a", "Changed. Use when testing."), encoding="utf-8")
+        (self.root / "skills/dev/chat/a/SKILL.md").write_text(skill_md("a", "Changed. Use when testing."), encoding="utf-8")
         self.commit_all("change a")
         git(self.root, "checkout", "-q", "main")
         (self.root / "README.md").write_text("main moved on\n", encoding="utf-8")
@@ -635,14 +676,14 @@ class GitHelpersTest(GitRepoTestCase):
         base = jpocket.merge_base(self.root, "main")
         self.assertEqual(
             jpocket.changed_files(self.root, base),
-            [".claude-plugin/plugin.json", ".codex-plugin/plugin.json", "skills/chat/a/SKILL.md", "skills/chat/b/SKILL.md"],
+            [".claude-plugin/plugin.json", ".codex-plugin/plugin.json", "skills/dev/chat/a/SKILL.md", "skills/dev/chat/b/SKILL.md"],
         )
 
     def test_changed_files_lists_both_sides_of_a_rename(self):
         base = git(self.root, "rev-parse", "HEAD")
-        git(self.root, "mv", "skills/chat/a", "skills/chat/c")
+        git(self.root, "mv", "skills/dev/chat/a", "skills/dev/chat/c")
         self.commit_all("rename")
-        self.assertEqual(jpocket.changed_files(self.root, base), ["skills/chat/a/SKILL.md", "skills/chat/c/SKILL.md"])
+        self.assertEqual(jpocket.changed_files(self.root, base), ["skills/dev/chat/a/SKILL.md", "skills/dev/chat/c/SKILL.md"])
 
     def test_merge_base_rejects_unknown_ref(self):
         with self.assertRaises(ValueError):
@@ -655,7 +696,7 @@ class CheckBumpTest(GitRepoTestCase):
     def setUp(self) -> None:
         super().setUp()
         git(self.root, "checkout", "-q", "-b", "feature")
-        (self.root / "skills/chat/a/SKILL.md").write_text(skill_md("a", "Changed. Use when testing."), encoding="utf-8")
+        (self.root / "skills/dev/chat/a/SKILL.md").write_text(skill_md("a", "Changed. Use when testing."), encoding="utf-8")
         jpocket.bump(self.root, "0.2.0")
         self.commit_all("change a and bump")
 
@@ -663,7 +704,7 @@ class CheckBumpTest(GitRepoTestCase):
         with mock.patch.object(jpocket, "bump_problem", return_value=None) as rule:
             self.assertIsNone(jpocket.check_bump(self.root, "main"))
         rule.assert_called_once_with(
-            [".claude-plugin/plugin.json", ".codex-plugin/plugin.json", "skills/chat/a/SKILL.md"], "0.1.0", "0.2.0"
+            [".claude-plugin/plugin.json", ".codex-plugin/plugin.json", "skills/dev/chat/a/SKILL.md"], "0.1.0", "0.2.0"
         )
 
     def test_main_check_bump_fails_with_the_rule_message(self):
@@ -686,7 +727,7 @@ class CheckBumpTest(GitRepoTestCase):
 
     def test_main_check_bump_end_to_end(self):
         self.assertEqual(run_main(["check-bump", "main"], root=self.root), 0)  # 0.1.0 → 0.2.0
-        (self.root / "skills/chat/a/SKILL.md").write_text(skill_md("a", "Again. Use when testing."), encoding="utf-8")
+        (self.root / "skills/dev/chat/a/SKILL.md").write_text(skill_md("a", "Again. Use when testing."), encoding="utf-8")
         self.assertEqual(run_main(["check-bump", "HEAD"], root=self.root), 1)  # still 0.2.0
 
     def test_main_check_bump_fails_on_unknown_base(self):
@@ -698,7 +739,7 @@ class BumpProblemTest(unittest.TestCase):
     add one test per decision you make (see the TODO in bump_problem)."""
 
     def test_skill_change_without_bump_is_a_problem(self):
-        self.assertIsInstance(jpocket.bump_problem(["skills/chat/a/SKILL.md"], "0.1.0", "0.1.0"), str)
+        self.assertIsInstance(jpocket.bump_problem(["skills/dev/chat/a/SKILL.md"], "0.1.0", "0.1.0"), str)
 
     def test_unrelated_change_needs_no_bump(self):
         self.assertIsNone(jpocket.bump_problem(["README.md"], "0.1.0", "0.1.0"))
@@ -722,18 +763,18 @@ class BumpProblemTest(unittest.TestCase):
 
     # Decision 2: the version must go up, compared as numbers.
     def test_version_must_go_up(self):
-        self.assertIsNone(jpocket.bump_problem(["skills/chat/a/SKILL.md"], "0.1.0", "0.1.1"))
-        self.assertIsInstance(jpocket.bump_problem(["skills/chat/a/SKILL.md"], "0.2.0", "0.1.9"), str)
+        self.assertIsNone(jpocket.bump_problem(["skills/dev/chat/a/SKILL.md"], "0.1.0", "0.1.1"))
+        self.assertIsInstance(jpocket.bump_problem(["skills/dev/chat/a/SKILL.md"], "0.2.0", "0.1.9"), str)
 
     def test_versions_compare_as_numbers(self):
-        self.assertIsNone(jpocket.bump_problem(["skills/chat/a/SKILL.md"], "0.9.0", "0.10.0"))
+        self.assertIsNone(jpocket.bump_problem(["skills/dev/chat/a/SKILL.md"], "0.9.0", "0.10.0"))
 
     def test_unparseable_new_version_is_a_problem(self):
-        self.assertIsInstance(jpocket.bump_problem(["skills/chat/a/SKILL.md"], "0.1.0", "abc"), str)
+        self.assertIsInstance(jpocket.bump_problem(["skills/dev/chat/a/SKILL.md"], "0.1.0", "abc"), str)
 
     # Decision 3: a base without a version is the first release; nothing to compare with.
     def test_first_release_has_nothing_to_compare(self):
-        self.assertIsNone(jpocket.bump_problem(["skills/chat/a/SKILL.md"], None, "0.1.0"))
+        self.assertIsNone(jpocket.bump_problem(["skills/dev/chat/a/SKILL.md"], None, "0.1.0"))
 
 
 if __name__ == "__main__":

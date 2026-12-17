@@ -4,16 +4,16 @@ JPocket 是一个 agent skill 合集，同时是 Claude Code 插件、Codex 插�
 
 ## 结构
 
-- `skills/<分组>/<名字>/SKILL.md` 是**唯一的内容来源**。分组为 `chat`、`rule`、`audit`、`mgr`。技能名在所有分组内保持唯一，不要把 skill 复制到别处。
-- `.claude-plugin/plugin.json`、`.codex-plugin/plugin.json` 是全量包清单，各写一份版本号。`skills` 数组列出各分组目录。根目录的通用 `plugin.json` 会覆盖 Codex 的目录配置，请勿添加。
+- 技能只维护在 `skills/dev/`（开发工作）和 `skills/daily/`（日常使用）下。领域中可直接放 `<名字>/SKILL.md`，也可加子目录，例如 `skills/dev/chat/chat-handoff/SKILL.md`。技能名在整个仓库内保持唯一，不要把 skill 复制到别处。
+- `.claude-plugin/plugin.json`、`.codex-plugin/plugin.json` 是全量包清单，各写一份版本号。`skills` 数组列出直接包含技能文件夹的目录。根目录的通用 `plugin.json` 会覆盖 Codex 的目录配置，请勿添加。
 - `.claude-plugin/marketplace.json`、`.agents/plugins/marketplace.json`：插件目录，不写版本号。
-  第一项是全量包 `jpocket`，后面的分包由 `sync-packages` 生成。每个分包只加载对应目录中的技能。分包名称和说明维护在 `scripts/jpocket.py` 的 `PACKAGE_INFO`。
+  第一项是全量包 `jpocket`。运行 `sync-packages` 后，每个有技能的一级目录对应一个领域包（`jpocket-dev` 或 `jpocket-daily`），子目录不单独发布。领域名称和说明维护在 `scripts/jpocket.py` 的 `PACKAGE_INFO`。
 - `templates/SKILL.md.tmpl`：新建 skill 的模板。故意不叫 `SKILL.md`，免得安装工具把它当成 skill。
 - `scripts/jpocket.py`：管理脚本，只用 Python 3.9+ 标准库。
 
 ## 新增或修改 skill 的流程
 
-1. 运行 `python3 scripts/jpocket.py new <名字> --group <分组>` 从模板生成技能。名称以已知分组名和连字符开头时可省略 `--group`。名称前缀只用于新建时推断默认目录，归属以所在目录为准。
+1. 运行 `python3 scripts/jpocket.py new <名字> --group <目录>` 从模板生成技能。目录相对于 `skills/`，例如 `dev/plan`、`daily` 或 `daily/writing`。原来的 `--group chat` 等简写仍适用。名称前缀只用于新建时推断默认目录，归属以所在领域为准。
 2. 写 `description`：说清楚这个 skill 做什么，以及 agent **什么时候**该用它。工具靠这句话决定是否触发。
 3. 写正文：给 agent 的分步说明。
 4. 新增、移动、改名或移除 skill 后，运行 `python3 scripts/jpocket.py sync-packages` 同步全量包和分包，并更新 README 的「按任务找技能」。运行 `python3 scripts/jpocket.py validate` 检查格式和清单。

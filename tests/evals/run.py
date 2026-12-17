@@ -27,24 +27,27 @@ def git(*args):
     return subprocess.check_output(["git", "-C", str(ROOT), *args])
 
 
-def rule_root_at(ref):
-    """The old comparison arm and pre-migration reports still use the flat layout."""
-    grouped = git("ls-tree", "-d", "--name-only", ref, "--", "skills/rule")
-    return "skills/rule" if grouped.strip() else "skills"
+def rule_dirs_at(ref):
+    """Resolve rules by their stable names across flat, grouped and domain layouts."""
+    dirs = {}
+    for item in git("ls-tree", "-r", "-z", "--name-only", ref, "--", "skills/").decode().split("\0"):
+        path = Path(item)
+        if path.name == "SKILL.md" and path.parent.name in RULES:
+            dirs[path.parent.name] = path.parent.as_posix()
+    if set(dirs) != set(RULES):
+        raise ValueError(f"Missing rule at {ref}")
+    return dirs
 
 
 def snapshot(where, ref):
     # Keep candidate and reference files outside the writable fixture.
-    base = rule_root_at(ref)
-    for item in git("ls-tree", "-r", "--name-only", ref, "--", base + "/").decode().splitlines():
-        relative = Path(item).relative_to(base)
-        if relative.parts[0] not in RULES:
-            continue
-        target = where / "skills" / relative
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_bytes(git("show", f"{ref}:{item}"))
-    if any(not (where / "skills" / name / "SKILL.md").is_file() for name in RULES):
-        raise ValueError(f"Missing rule at {ref}")
+    for name, folder in rule_dirs_at(ref).items():
+        for item in git("ls-tree", "-r", "-z", "--name-only", ref, "--", folder + "/").decode().split("\0"):
+            if not item:
+                continue
+            target = where / "skills" / name / Path(item).relative_to(folder)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(git("show", f"{ref}:{item}"))
 
 
 def rule_parts(text):
@@ -56,8 +59,8 @@ def rule_parts(text):
 
 
 def rules_at(ref):
-    base = rule_root_at(ref)
-    return {number: rule_parts(git("show", f"{ref}:{base}/{name}/SKILL.md").decode("utf-8"))
+    dirs = rule_dirs_at(ref)
+    return {number: rule_parts(git("show", f"{ref}:{dirs[name]}/SKILL.md").decode("utf-8"))
             for name, number in RULES.items()}
 
 
