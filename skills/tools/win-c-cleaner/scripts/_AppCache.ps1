@@ -1,4 +1,4 @@
-﻿#Requires -Version 5.1
+#Requires -Version 7.0
 # JPocket extension. Dot-source from Invoke-Stage1-TempClean.ps1 after _Common.ps1.
 
 function Test-CacheAppRunning {

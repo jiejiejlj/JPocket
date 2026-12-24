@@ -1,5 +1,5 @@
-﻿# Modified by JPocket from Gutiz/win-c-cleaner (Apache-2.0). See ../UPSTREAM.md.
-#Requires -Version 5.1
+# Modified by JPocket from Gutiz/win-c-cleaner (Apache-2.0). See ../UPSTREAM.md.
+#Requires -Version 7.0
 <#
 .SYNOPSIS
   Interactive review of stages 1-5. By default show only the baseline.

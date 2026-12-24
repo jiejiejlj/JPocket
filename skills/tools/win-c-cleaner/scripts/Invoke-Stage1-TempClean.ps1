@@ -1,5 +1,5 @@
-﻿# Modified by JPocket from Gutiz/win-c-cleaner (Apache-2.0). See ../UPSTREAM.md.
-#Requires -Version 5.1
+# Modified by JPocket from Gutiz/win-c-cleaner (Apache-2.0). See ../UPSTREAM.md.
+#Requires -Version 7.0
 <#
 .SYNOPSIS
   Preview one scope at a time. Never follow links or recursively delete a folder.
@@ -34,8 +34,8 @@ if ($Target -eq 'RecycleBin') {
 $scan = @{Skipped = 0}
 $preview = -not $Execute -or $WhatIfPreference
 if ($appCache -or $Target -in 'UserTemp','Thumbnails') {
-    $kind = if ($Target -eq 'FeishuCache') { 'Roaming' } else { 'Local' }
-    try { $appData = Get-UserAppData $kind -PreviewOnly:$preview }
+    $kind = $Target -eq 'FeishuCache' ? 'Roaming' : 'Local'
+    try { $appData = Get-UserAppData $kind }
     catch {
         if (-not $preview) { throw }
         Write-Warning "未能检查 $Target，空间占用未知。$_"

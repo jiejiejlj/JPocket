@@ -1,4 +1,4 @@
-#Requires -Version 5.1
+#Requires -Version 7.0
 # Offline. Only temporary fixtures contain writable targets.
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
@@ -15,10 +15,9 @@ $files = @(Get-ChildItem -LiteralPath $sourceDir -Filter '*.ps1')
 Assert-True ($files.Count -eq 14) 'Missing scripts'
 foreach ($file in $files) {
     $errors = $null
-    [void][Management.Automation.Language.Parser]::ParseFile($file.FullName, [ref]$null, [ref]$errors)
+    $ast = [Management.Automation.Language.Parser]::ParseFile($file.FullName, [ref]$null, [ref]$errors)
     Assert-True ($errors.Count -eq 0) "$($file.Name): $errors"
-    $bytes = [IO.File]::ReadAllBytes($file.FullName)
-    Assert-True (($bytes[0..2] -join ',') -eq '239,187,191') "Missing BOM: $file"
+    Assert-True ($ast.ScriptRequirements.RequiredPSVersion -eq [version]'7.0') "Expected PowerShell 7.0 minimum: $file"
 }
 . (Join-Path $sourceDir '_Common.ps1')
 $base = [IO.Path]::GetTempPath()
@@ -36,6 +35,8 @@ $state = @{
     Running = $false; StartOnConfirm = $false; ChangeCache = $false; DumpQueries = 0
     Checks = 0; RestartAt = 0
     ChangeFile = $false; VolumeQuery = 0
+    LegacyModule = ''; BrokenModule = ''; MissingCommand = ''; QueryFailure = $false
+    Imports = [Collections.Generic.List[string]]::new()
     Active = 'oem2.inf'; Calls = [Collections.Generic.List[string]]::new()
 }
 try {
@@ -74,7 +75,7 @@ try {
         $body = $body.Replace("'C:\Windows\Temp'", '$cache').Replace("'C:\Recovery'", '$recoveryRoot')
         $body = $body.Replace("'C:\Windows\Minidump'", '$blockedPath')
         $body = $body.Replace('$env:LOCALAPPDATA', '$outside').Replace('$env:APPDATA', '$outside')
-        [IO.File]::WriteAllText((Join-Path $scripts $file.Name), $body, [Text.Encoding]::UTF8)
+        [IO.File]::WriteAllText((Join-Path $scripts $file.Name), $body)
     }
     $mock = @'
 function Assert-Admin {}
@@ -85,7 +86,7 @@ function Get-SystemFileInfo($Path, $Scan) {
         if ([IO.File]::Exists($dump)) { [IO.FileInfo]::new($dump) }
     }
 }
-function Get-UserAppData($Kind, [switch]$PreviewOnly) { Join-Path $fixture $Kind }
+function Get-UserAppData($Kind) { Join-Path $fixture $Kind }
 function Get-SystemDisk { [pscustomobject]@{IsReady=$true; TotalSize=100GB; TotalFreeSpace=2GB; AvailableFreeSpace=2GB} }
 function Get-CimInstance($ClassName) {
     switch ($ClassName) {
@@ -99,7 +100,29 @@ function Get-ItemProperty {
     [pscustomobject]@{}
     foreach ($pub in 'VendorA','VendorB') { [pscustomobject]@{DisplayName='Dell SupportAssist OS Recovery'; Publisher=$pub} }
 }
+function Get-Module($Name, [switch]$ListAvailable, [Alias('PSEdition')]$Edition) {
+    $module = [IO.Path]::GetFileNameWithoutExtension($Name)
+    $editions = if ($module -eq $state.LegacyModule) { 'Desktop' } else { 'Core' }
+    [pscustomobject]@{ Name=$module; Path=$Name; CompatiblePSEditions=$editions }
+}
+function Import-Module($Name, [switch]$PassThru, [switch]$UseWindowsPowerShell) {
+    $module = [IO.Path]::GetFileNameWithoutExtension($Name)
+    $state.Imports.Add($module)
+    if ($UseWindowsPowerShell -or $module -eq $state.BrokenModule) { throw "Cannot load $module" }
+    $names = switch ($module) {
+        'Appx' { 'Get-AppxPackage','Remove-AppxPackage' }
+        'Dism' { 'Get-WindowsDriver' }
+        'Storage' { 'Get-Volume' }
+        default { throw "Unexpected import $module" }
+    }
+    $exports = @{}
+    foreach ($cmd in $names) {
+        if ($cmd -ne $state.MissingCommand) { $exports[$cmd] = Get-Command $cmd -CommandType Function }
+    }
+    [pscustomobject]@{ ExportedCommands=$exports }
+}
 function Get-AppxPackage($Name) {
+    if ($state.QueryFailure) { throw 'Appx query failed' }
     if (-not $Name -or $Name -eq '*PCManager*') {
         [pscustomobject]@{Name='PCManager'; PackageFullName='PCManager_1'; InstallLocation=$null; NonRemovable=$false; IsFramework=$false}
     }
@@ -146,6 +169,7 @@ function Test-CacheAppRunning {
     $stage2 = Join-Path $scripts 'Invoke-Stage2-HiberPagefile.ps1'
     $stage3 = Join-Path $scripts 'Invoke-Stage3-DismCleanup.ps1'
     $stage4 = Join-Path $scripts 'Invoke-Stage4-UwpBloat.ps1'
+    $stage5 = Join-Path $scripts 'Invoke-Stage5-MoveApps.ps1'
     $stage6 = Join-Path $scripts 'Invoke-Stage6-DriverCleanup.ps1'
     $stage8 = Join-Path $scripts 'Invoke-Stage8-RemovePpkg.ps1'
     & "$scripts\Clean-All.ps1" | Out-Null
@@ -153,8 +177,30 @@ function Test-CacheAppRunning {
     & $tempStage -Target WindowsTemp | Out-Null
     & $tempStage -Target WindowsTemp -Execute | Out-Null
     & $stage2 -DisableHibernation | Out-Null
-    & $stage4 | Out-Null
-    & "$scripts\Invoke-Stage5-MoveApps.ps1" | Out-Null
+    Assert-True ($state.Imports.Count -eq 0) 'Optional modules loaded for unrelated stages'
+    foreach ($failure in 'LegacyModule','BrokenModule','MissingCommand','QueryFailure') {
+        $state[$failure] = switch ($failure) {
+            'MissingCommand' { 'Get-AppxPackage' }
+            'QueryFailure' { $true }
+            default { 'Appx' }
+        }
+        foreach ($stage in $stage4,$stage5) {
+            $warning = @(& $stage 3>&1)
+            Assert-True ($warning.Count -eq 1 -and $warning[0] -is [Management.Automation.WarningRecord] -and
+                $warning[0].Message.Contains('Appx')) "Appx preview did not skip cleanly: $failure"
+        }
+        Assert-Rejected { & $stage4 -PackageFullName PCManager_1 -Execute } 'Appx'
+        if ($failure -eq 'LegacyModule') {
+            Assert-True ($state.Imports.Count -eq 0) 'Desktop-only module was imported'
+        }
+        $state[$failure] = if ($failure -eq 'QueryFailure') { $false } else { '' }
+    }
+    $state.MissingCommand = 'Remove-AppxPackage'
+    Assert-True ((& $stage4 | Out-String).Contains('PCManager_1')) 'Read-only Appx preview unavailable'
+    & $stage4 -PackageFullName PCManager_1 -Execute -WhatIf | Out-Null
+    Assert-Rejected { & $stage4 -PackageFullName PCManager_1 -Execute } 'Remove-AppxPackage'
+    $state.MissingCommand = ''
+    & $stage5 | Out-Null
     $oem = & "$scripts\Invoke-Stage7-OemBloat.ps1" | Out-String -Width 200
     Assert-True ($oem.Contains('VendorA') -and $oem.Contains('VendorB')) 'Lost distinct publishers'
     Assert-True ($state.Calls.Count -eq 0 -and [IO.File]::Exists($old)) 'Preview or cancellation caused changes'
@@ -268,6 +314,12 @@ function Test-CacheAppRunning {
     Assert-Rejected { & $stage4 -PackageFullName '*' -Execute } '.*'
     Assert-True (($state.Calls -join ',') -eq 'bin C,powercfg.exe /h off,app PCManager_1') 'Wrong mutation or scope'
     $state.Calls.Clear()
+    $state.LegacyModule = 'Dism'
+    $warnings = @(& $stage6 3>&1)
+    Assert-True ($warnings.Count -eq 1 -and $warnings[0].Message -match 'Dism') 'No driver dependency warning'
+    Assert-Rejected { & $stage6 -PublishedName 'oem1.inf' -Execute } 'Dism|oem1.inf'
+    Assert-True ($state.Calls.Count -eq 0) 'Driver changed without inventory'
+    $state.LegacyModule = ''
     $drivers = @(& "$scripts\Get-DuplicateDrivers.ps1")
     Assert-True ($drivers.Count -eq 1 -and $drivers[0].DeleteOEM -eq 'oem1.inf' -and $drivers[0].KeepOEM -eq 'oem3.inf') 'Driver filtering'
     & $stage6 -Batch Display | Out-Null
@@ -289,6 +341,10 @@ function Test-CacheAppRunning {
     & $stage8 | Out-Null
     Assert-Rejected { & $stage8 -Execute -PackagePath $pkg } 'BackupDir'
     Assert-Rejected { & $stage8 -Execute -PackagePath $keep -BackupDir $backup } 'PackagePath'
+    $state.BrokenModule = 'Storage'
+    Assert-Rejected { & $stage8 -Execute -PackagePath $pkg -BackupDir $backup } 'Storage'
+    Assert-True ([IO.File]::Exists($pkg) -and $state.VolumeQuery -eq 0) 'Unverified backup volume'
+    $state.BrokenModule = ''
     $state.SameVolume = $true
     Assert-Rejected { & $stage8 -Execute -PackagePath $pkg -BackupDir $backup } 'BackupDir'
     $state.SameVolume = $false
@@ -312,7 +368,7 @@ function Test-CacheAppRunning {
     foreach ($run in $runs) {
         Assert-True ([IO.File]::ReadAllText("$run\OEM\same.ppkg") -eq 'OEM') 'Bad backup'
     }
-    "PASS: $($files.Count) scripts, partial scans, Chrome/Feishu caches, preview, cancellation, file boundaries, app/driver scope and verified backups on PowerShell $($PSVersionTable.PSVersion)"
+    "PASS: $($files.Count) scripts, native module checks, partial scans, Chrome/Feishu caches, preview, cancellation, file boundaries, app/driver scope and verified backups on PowerShell $($PSVersionTable.PSVersion)"
 } finally {
     if ([IO.Directory]::Exists($link)) { [IO.Directory]::Delete($link) }
     if ([IO.Directory]::Exists($fixture) -and (Test-LocalPath $fixture) -and

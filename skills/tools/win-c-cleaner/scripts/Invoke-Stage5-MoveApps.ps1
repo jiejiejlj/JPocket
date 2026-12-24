@@ -1,5 +1,5 @@
-﻿# Modified by JPocket from Gutiz/win-c-cleaner (Apache-2.0). See ../UPSTREAM.md.
-#Requires -Version 5.1
+# Modified by JPocket from Gutiz/win-c-cleaner (Apache-2.0). See ../UPSTREAM.md.
+#Requires -Version 7.0
 <#
 .SYNOPSIS
   Stage 5: list large apps. Open Settings only on request.
@@ -17,14 +17,20 @@ param(
 
 . "$PSScriptRoot\_Common.ps1"
 Assert-Windows10Plus
-Assert-AppxAvailable
 
 Write-Section "阶段 5：移动大型 UWP 应用"
 
 Write-Host "扫描 C 盘上 >= ${MinMB} MB 的 UWP 应用..."
 
 $sysDrive = 'C:\'
-$rows = Get-AppxPackage | ForEach-Object {
+try {
+    $appx = Get-NativeCommands -Module Appx -Names Get-AppxPackage
+    $packages = @(& $appx['Get-AppxPackage'] -ErrorAction Stop)
+} catch {
+    Write-Warning "已跳过大型应用检查，Appx 查询不可用。请在 Windows 设置中查看应用。$_"
+    return
+}
+$rows = $packages | ForEach-Object {
     $loc = $_.InstallLocation
     if (-not $loc) { return }
     if (-not $loc.StartsWith($sysDrive, [StringComparison]::OrdinalIgnoreCase)) { return }

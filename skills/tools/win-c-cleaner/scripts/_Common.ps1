@@ -1,5 +1,5 @@
-﻿# Modified by JPocket from Gutiz/win-c-cleaner (Apache-2.0). See ../UPSTREAM.md.
-#Requires -Version 5.1
+# Modified by JPocket from Gutiz/win-c-cleaner (Apache-2.0). See ../UPSTREAM.md.
+#Requires -Version 7.0
 # Dot-source from the script directory, never from the current working directory.
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
@@ -13,7 +13,7 @@ function Assert-Admin {
 }
 
 function Assert-Windows10Plus {
-    if ([Environment]::OSVersion.Platform -ne 'Win32NT' -or
+    if (-not $IsWindows -or
         ([Environment]::Is64BitOperatingSystem -and -not [Environment]::Is64BitProcess)) {
         throw '请使用与 Windows 系统一致的 PowerShell 位数。'
     }
@@ -25,28 +25,36 @@ function Assert-Windows10Plus {
     }
 }
 
-function Assert-AppxAvailable {
-    if (-not (Get-Command Get-AppxPackage -ErrorAction SilentlyContinue)) {
-        throw 'Appx 模块不可用。请改用 Windows PowerShell 5.1 (powershell.exe) 或在设置中查看应用。'
+function Get-NativeCommands {
+    param(
+        [Parameter(Mandatory)][ValidateSet('Appx','Dism','Storage')][string]$Module,
+        [Parameter(Mandatory)][string[]]$Names
+    )
+    # These Windows inbox modules share a system directory. Check the manifest
+    # before importing so discovery never falls back to a desktop session.
+    $manifest = Join-Path ([Environment]::SystemDirectory) "WindowsPowerShell\v1.0\Modules\$Module\$Module.psd1"
+    $info = Get-Module -ListAvailable -Name $manifest -PSEdition Core -ErrorAction Stop
+    if (-not $info -or 'Core' -notin $info.CompatiblePSEditions) {
+        throw "当前系统没有可供 PowerShell 7 原生加载的 $Module 模块。"
     }
+    try {
+        $loaded = Import-Module -Name $manifest -Scope Local -PassThru -ErrorAction Stop
+    } catch { throw "PowerShell 7 无法加载 $Module 模块。$($_.Exception.Message)" }
+    # Invoke the exports directly. A bare command name could auto-load a different module.
+    $commands = $loaded.ExportedCommands
+    foreach ($name in $Names) {
+        if (-not $commands[$name]) { throw "$Module 模块缺少 $name 命令。" }
+    }
+    $commands
 }
 
 function Format-GB([long]$bytes) { '{0:N2} GB' -f ($bytes / 1GB) }
 
 function Get-UserAppData {
-    param([ValidateSet('Local','Roaming')][string]$Kind, [switch]$PreviewOnly)
-    $folder = if ($Kind -eq 'Local') { 'LocalApplicationData' } else { 'ApplicationData' }
+    param([ValidateSet('Local','Roaming')][string]$Kind)
+    $folder = $Kind -eq 'Local' ? 'LocalApplicationData' : 'ApplicationData'
     $path = [Environment]::GetFolderPath($folder)
     $profileRoot = [Environment]::GetFolderPath('UserProfile')
-    # A restricted Windows PowerShell 5.1 host can expose both known AppData
-    # folders while hiding UserProfile. Only use that evidence in previews.
-    if (-not $profileRoot -and $PreviewOnly -and $path -match '^(C:\\Users\\[^\\]+)\\AppData\\(?:Local|Roaming)$') {
-        $candidate = $Matches[1]
-        if ([Environment]::GetFolderPath('LocalApplicationData') -eq "$candidate\AppData\Local" -and
-            [Environment]::GetFolderPath('ApplicationData') -eq "$candidate\AppData\Roaming") {
-            $profileRoot = $candidate
-        }
-    }
     if ($profileRoot -notmatch '^C:\\Users\\[^\\]+$' -or $path -ne "$profileRoot\AppData\$Kind" -or
         -not (Test-LocalPath $path)) {
         throw '用户目录已重定向、含链接或不可访问，请检查当前用户及存储设置。'
@@ -110,7 +118,7 @@ function Get-LocalDirectories {
 }
 
 function Get-LocalFiles {
-    # Walk without -Recurse: Windows PowerShell 5.1 can follow reparse points.
+    # Inspect each directory before descending and count unreadable paths and links.
     param([Parameter(Mandatory)][string]$Path, [switch]$ReportSkipped, [switch]$TopOnly, [hashtable]$Scan)
     if (-not (Test-LocalPath $Path)) {
         Add-ScanSkip $Scan $Path

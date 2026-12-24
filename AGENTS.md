@@ -11,6 +11,13 @@ JPocket 是一个 agent skill 合集，同时是 Claude Code 插件、Codex 插�
 - `templates/SKILL.md.tmpl`：新建 skill 的模板。故意不叫 `SKILL.md`，免得安装工具把它当成 skill。
 - `scripts/jpocket.py`：管理脚本，只用 Python 3.9+ 标准库。
 
+## 工具类 skill 的 PowerShell 约定
+
+- `skills/tools/` 下的 PowerShell 脚本统一使用 PowerShell 7.0 及以上版本。每个 `.ps1`（含辅助脚本和对应测试）在开头声明 `#Requires -Version 7.0`，使用 UTF-8 编码。
+- 在 `SKILL.md` 中写明运行环境和外部依赖。运行前检查 `pwsh`（Windows 上为 `pwsh.exe`）及其实际版本，用 `pwsh -NoProfile -File` 执行脚本。找不到可用版本时提示安装或升级并停止，不自动安装依赖。
+- 不维护 Windows PowerShell 5.1 兼容代码，不回退到 `powershell.exe`，不通过兼容层调用旧模块。按需检查原生模块及所需命令。可选功能不可用时说明原因并跳过，缺少执行所需的检查或备份能力时停止该项操作。
+- 使用 PowerShell 7+ 验证正常路径和依赖不可用的情况。涉及删除或系统变更的测试使用隔离数据。
+
 ## 新增或修改 skill 的流程
 
 1. 运行 `python3 scripts/jpocket.py new <名字> --group <目录>` 从模板生成技能。目录相对于 `skills/`，例如 `dev/plan`、`daily/writing` 或 `tools`。原来的 `--group chat` 等简写仍适用。名称前缀只用于新建时推断默认目录，归属以所在领域为准。

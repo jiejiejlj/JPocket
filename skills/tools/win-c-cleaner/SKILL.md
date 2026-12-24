@@ -8,13 +8,18 @@ license: Apache-2.0
 
 JPocket 修改自 Gutiz 的 win-c-cleaner。版本、修改和复测方法见 [UPSTREAM.md](UPSTREAM.md)。
 
+## 运行环境
+
+- 仅支持 Windows 10（内部版本 19041 起）或 Windows 11，系统目录须为 `C:\Windows`。使用与系统位数一致的 **PowerShell 7.0 或更高版本**。
+- 先用 `pwsh.exe --version` 检查实际版本。找不到 `pwsh.exe` 或版本过低时停止，提示用户安装或升级 PowerShell 7。不要自动安装、切换到旧版解释器、启用兼容层或更改执行策略。
+- 优先用普通用户权限，不自行提权。UWP 应用查询依赖 Appx，驱动清单依赖 Dism，恢复包删除前的卷校验依赖 Storage。脚本只在对应步骤加载原生模块。依赖不可用时说明跳过的功能，继续其他独立检查。无法核验目标或备份时停止该项变更。
+
 ## 先定位占用
 
-1. 只在目标机器为 Windows 10（内部版本 19041 起）或 Windows 11 且系统目录为 `C:\Windows` 时使用。采用系统同位数的 Windows PowerShell 5.1 或 PowerShell 7。优先以普通用户身份检查，Appx 或 DISM 模块不可用时改用 `powershell.exe` 5.1。不要自行提权、改变执行策略或下载脚本。
-2. 所有脚本均相对于**本文件所在目录**的 `scripts/`。用 `-NoProfile -File` 和脚本绝对路径运行。先执行 `Get-DiskReport.ps1`，记录可用空间。只问“哪里占空间”时，完成诊断后停下。
-3. 需要定位大目录时加 `-ScanFolders`，或用 `Get-AppDataTopConsumers.ps1 -TopN 15` 分析用户目录。统计会跳过不可读目录和重解析点，硬链接可能重复计数。报告权限不足、模块不可用及扫描范围等限制。没有匹配项不代表系统中没有这类文件或软件。不要直接删除整个 AppData 或把目录总量当作可回收量。
-4. 选择能解决问题的最少步骤。`Clean-All.ps1` 只出报告，`-Interactive` 可交互预览前五项，包括 Chrome 和飞书。无需按顺序跑完八项。
-5. 看到“扫描不完整”时，说明跳过的路径数及原因，区分已检查的候选量和占用未知的范围。无权访问 `Minidump` 时仍可检查 `MEMORY.DMP`。不要把跳过的范围报成零，也不要改目录权限。
+1. 使用**本文件所在目录**的 `scripts/` 下的脚本，用 `pwsh.exe -NoProfile -File` 加脚本绝对路径运行，不下载脚本。先执行 `Get-DiskReport.ps1`，记录可用空间。只问“哪里占空间”时，完成诊断后停下。
+2. 需要定位大目录时加 `-ScanFolders`，或用 `Get-AppDataTopConsumers.ps1 -TopN 15` 分析用户目录。统计会跳过不可读目录和重解析点，硬链接可能重复计数。报告权限不足、模块不可用及扫描范围等限制。没有匹配项不代表系统中没有这类文件或软件。不要直接删除整个 AppData 或把目录总量当作可回收量。
+3. 选择能解决问题的最少步骤。`Clean-All.ps1` 只出报告，`-Interactive` 可交互预览前五项，包括 Chrome 和飞书。无需按顺序跑完八项。
+4. 看到“扫描不完整”时，说明跳过的路径数及原因，区分已检查的候选量和占用未知的范围。无权访问 `Minidump` 时仍可检查 `MEMORY.DMP`。不要把跳过的范围报成零，也不要改目录权限。
 
 ## 确认后逐项处理
 

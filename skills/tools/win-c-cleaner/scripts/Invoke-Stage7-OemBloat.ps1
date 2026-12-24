@@ -1,5 +1,5 @@
-﻿# Modified by JPocket from Gutiz/win-c-cleaner (Apache-2.0). See ../UPSTREAM.md.
-#Requires -Version 5.1
+# Modified by JPocket from Gutiz/win-c-cleaner (Apache-2.0). See ../UPSTREAM.md.
+#Requires -Version 7.0
 # Review registry entries as data. Never run an uninstall command from a registry value.
 [CmdletBinding()]
 param(

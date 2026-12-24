@@ -1,5 +1,5 @@
-﻿# Modified by JPocket from Gutiz/win-c-cleaner (Apache-2.0). See ../UPSTREAM.md.
-#Requires -Version 5.1
+# Modified by JPocket from Gutiz/win-c-cleaner (Apache-2.0). See ../UPSTREAM.md.
+#Requires -Version 7.0
 # Only the current user's exact, reviewed package can be uninstalled.
 [CmdletBinding(SupportsShouldProcess)]
 param(
@@ -11,7 +11,6 @@ param(
 
 . "$PSScriptRoot\_Common.ps1"
 Assert-Windows10Plus
-Assert-AppxAvailable
 if ($Execute -and ($DryRun -or -not $PackageFullName)) { throw '必须指定一个完整包名，预览与执行不能同时使用。' }
 Write-Section '阶段 4：核对当前用户的 UWP 应用'
 
@@ -42,12 +41,22 @@ $aggressive = @(
 
 $patterns = if ($AggressiveList) { $standard + $aggressive } else { $standard }
 
-$matched = @(
-    foreach ($pattern in $patterns) {
-        Get-AppxPackage -Name $pattern -ErrorAction Stop |
-            Where-Object { -not $_.NonRemovable -and -not $_.IsFramework }
-    }
-)
+$preview = -not $Execute -or $WhatIfPreference
+try {
+    $required = @('Get-AppxPackage')
+    if (-not $preview) { $required += 'Remove-AppxPackage' }
+    $appx = Get-NativeCommands -Module Appx -Names $required
+    $matched = @(
+        foreach ($pattern in $patterns) {
+            & $appx['Get-AppxPackage'] -Name $pattern -ErrorAction Stop |
+                Where-Object { -not $_.NonRemovable -and -not $_.IsFramework }
+        }
+    )
+} catch {
+    if (-not $preview) { throw }
+    Write-Warning "已跳过 UWP 候选检查，Appx 查询不可用。请在 Windows 设置中查看应用。$_"
+    return
+}
 $matched = @($matched | Sort-Object PackageFullName -Unique)
 if ($PackageFullName) {
     $matched = @($matched | Where-Object { $_.PackageFullName -eq $PackageFullName })
@@ -58,5 +67,5 @@ $matched | Select-Object Name, PackageFullName | Format-List
 if (-not $Execute) { return }
 $package = $matched[0].PackageFullName
 if ($PSCmdlet.ShouldProcess($package, '卸载') -and (Confirm-Step "仅为当前用户卸载 $package？应用数据可能丢失。")) {
-    Remove-AppxPackage -Package $package -ErrorAction Stop
+    & $appx['Remove-AppxPackage'] -Package $package -ErrorAction Stop
 }

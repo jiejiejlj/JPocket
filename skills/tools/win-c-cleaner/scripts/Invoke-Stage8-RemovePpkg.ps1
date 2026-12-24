@@ -1,5 +1,5 @@
-﻿# Modified by JPocket from Gutiz/win-c-cleaner (Apache-2.0). See ../UPSTREAM.md.
-#Requires -Version 5.1
+# Modified by JPocket from Gutiz/win-c-cleaner (Apache-2.0). See ../UPSTREAM.md.
+#Requires -Version 7.0
 <#
 .SYNOPSIS
   List local OEM provisioning packages. An explicit removal requires an exact
@@ -38,8 +38,9 @@ $backupRoot = $BackupDir.TrimEnd('\')
 if (-not (Test-LocalPath $backupRoot) -or -not [IO.Directory]::Exists($backupRoot)) {
     throw '请使用已存在、无链接的本地备份目录，例如 D:\Backup。'
 }
-$systemVolume = Get-Volume -DriveLetter C -ErrorAction Stop
-$backupVolume = Get-Volume -DriveLetter $backupRoot[0] -ErrorAction Stop
+$storage = Get-NativeCommands -Module Storage -Names Get-Volume
+$systemVolume = & $storage['Get-Volume'] -DriveLetter C -ErrorAction Stop
+$backupVolume = & $storage['Get-Volume'] -DriveLetter $backupRoot[0] -ErrorAction Stop
 if (-not $systemVolume.UniqueId -or -not $backupVolume.UniqueId -or
     $backupVolume.DriveType -notin 'Fixed','Removable' -or
     $backupVolume.UniqueId -eq $systemVolume.UniqueId) {

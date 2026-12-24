@@ -1,5 +1,5 @@
-﻿# Modified by JPocket from Gutiz/win-c-cleaner (Apache-2.0). See ../UPSTREAM.md.
-#Requires -Version 5.1
+# Modified by JPocket from Gutiz/win-c-cleaner (Apache-2.0). See ../UPSTREAM.md.
+#Requires -Version 7.0
 <#
 .SYNOPSIS
   Read structured driver metadata and return older, inactive OEM driver candidates.
@@ -12,12 +12,19 @@ param()
 Assert-Windows10Plus
 Assert-Admin
 
+try {
+    $dism = Get-NativeCommands -Module Dism -Names Get-WindowsDriver
+    $inventory = & $dism['Get-WindowsDriver'] -Online -ErrorAction Stop
+} catch {
+    Write-Warning "已跳过旧驱动检查，Dism 驱动清单不可用。$_"
+    return
+}
 $active = @(Get-CimInstance Win32_PnPSignedDriver -ErrorAction Stop |
     Where-Object { $_.InfName } | Select-Object -ExpandProperty InfName)
 if (-not $active.Count) { throw '未取得在用驱动列表，已停止。' }
 
 # DISM fields avoid guessing localized pnputil headings, dates and versions.
-$entries = foreach ($item in (Get-WindowsDriver -Online -ErrorAction Stop)) {
+$entries = foreach ($item in $inventory) {
     if ($item.Driver -notmatch '^oem[0-9]+\.inf$' -or -not $item.OriginalFileName -or
         -not $item.ProviderName -or -not $item.ClassName -or
         $item.BootCritical -ne $false -or $item.Inbox -ne $false) { continue }

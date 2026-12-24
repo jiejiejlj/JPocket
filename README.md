@@ -22,7 +22,9 @@ JPocket 是一个适用于 Claude Code、Codex 和其他 Agent Skills 工具的�
 
 ### 实用工具
 
-[Windows C 盘空间分析和清理](skills/tools/win-c-cleaner/SKILL.md) 可用 `jpocket:win-c-cleaner` 或 `jpocket-tools:win-c-cleaner` 调用。可以先说「看看 C 盘空间都用在哪了」或「分别预览 Chrome 和飞书的普通、代码和 GPU 缓存」。默认只检查。清理应用缓存前需确认并退出对应应用，保留 `CacheStorage` 和个人数据。
+[Windows C 盘空间分析和清理](skills/tools/win-c-cleaner/SKILL.md) 可用 `jpocket:win-c-cleaner` 或 `jpocket-tools:win-c-cleaner` 调用。从 0.15.0 起需要 PowerShell 7.0 及以上版本，可用 `pwsh.exe --version` 检查。Appx 模块不可用时会跳过 UWP 应用检查，磁盘分析和缓存清理仍可使用。
+
+可以先说「看看 C 盘空间都用在哪了」或「分别预览 Chrome 和飞书的普通、代码和 GPU 缓存」。默认只检查。清理应用缓存前需确认并退出对应应用，保留 `CacheStorage` 和个人数据。
 
 ### 开发工作
 
