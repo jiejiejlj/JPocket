@@ -9,12 +9,14 @@
 | 导入日期 | 2026-12-24 |
 | 许可 | [Apache-2.0](LICENSE)，随附该提交的[根目录许可证](https://github.com/Gutiz/win-c-cleaner/blob/9b03507241def93e76723b2aa83a3d16214b654f/LICENSE)。上游 README 标注 MIT，与该文件不一致。 |
 
-本地维护 `SKILL.md` 和 `scripts/` 下全部 13 个脚本。运行时不读取上游，不自动更新。
+本地维护 `SKILL.md`、上游的 13 个脚本和 JPocket 新增的 `scripts/_AppCache.ps1`。运行时不读取上游，不自动更新。
 
 ## JPocket 的修改
 
 - 入口和报告默认只读。去掉 `-YesAll`，按需做耗时扫描。保留 UTF-8 BOM 供 Windows PowerShell 5.1 读取中文。检查系统版本、位数和系统目录。系统工具用绝对路径，检查退出码。DISM 使用英文输出，驱动清单使用结构化数据，避免按本地化文本猜测版本。
 - 临时文件限定类别和目录，跳过链接和近期文件，逐个检查后删除。回收站限 C 盘并单独确认。不清理 Prefetch，不停启更新服务。更新缓存由 Windows 存储设置管理。
+- JPocket 0.13.0 在阶段 1 增加 `ChromeCache` 和 `FeishuCache`，按应用分别预览和执行。`-CacheType` 可限定普通、代码或 GPU 缓存。只枚举已知配置路径和缓存文件格式，保留 `CacheStorage`，执行前及分批处理时检查后台进程。
+- 扫描遇到不可读目录时汇总跳过数，继续检查其他位置。Windows PowerShell 5.1 仅在预览时允许用相互匹配的 Local、Roaming 已知目录核对缺失的用户根路径。
 - 关闭休眠、DISM 清理和 UWP 卸载均须显式执行。移除自动修改分页文件和批量卸载 UWP 的路径。分页文件、应用迁移、OEM 卸载交给系统界面，避免以管理员身份执行注册表命令。
 - 旧驱动按原始 INF、提供者和类别分组。排除在用、启动关键、系统内置和指定打印驱动。移除外部脚本生成与执行路径，改为复查单个 OEM 编号。仅调用 [PnPUtil 的普通删除](https://learn.microsoft.com/windows-hardware/drivers/devtest/pnputil-command-syntax)，不传强制移除或卸载设备的参数。
 - OEM 恢复包一次只处理一个文件，拒绝链接和同卷备份。确认前后校验源文件，每次使用独立备份目录，保留相对路径，不覆盖已有文件，检查大小和 SHA-256 后才删除原件。

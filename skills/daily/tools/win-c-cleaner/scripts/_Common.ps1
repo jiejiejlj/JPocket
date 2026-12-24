@@ -33,11 +33,47 @@ function Assert-AppxAvailable {
 
 function Format-GB([long]$bytes) { '{0:N2} GB' -f ($bytes / 1GB) }
 
+function Get-UserAppData {
+    param([ValidateSet('Local','Roaming')][string]$Kind, [switch]$PreviewOnly)
+    $folder = if ($Kind -eq 'Local') { 'LocalApplicationData' } else { 'ApplicationData' }
+    $path = [Environment]::GetFolderPath($folder)
+    $profileRoot = [Environment]::GetFolderPath('UserProfile')
+    # A restricted Windows PowerShell 5.1 host can expose both known AppData
+    # folders while hiding UserProfile. Only use that evidence in previews.
+    if (-not $profileRoot -and $PreviewOnly -and $path -match '^(C:\\Users\\[^\\]+)\\AppData\\(?:Local|Roaming)$') {
+        $candidate = $Matches[1]
+        if ([Environment]::GetFolderPath('LocalApplicationData') -eq "$candidate\AppData\Local" -and
+            [Environment]::GetFolderPath('ApplicationData') -eq "$candidate\AppData\Roaming") {
+            $profileRoot = $candidate
+        }
+    }
+    if ($profileRoot -notmatch '^C:\\Users\\[^\\]+$' -or $path -ne "$profileRoot\AppData\$Kind" -or
+        -not (Test-LocalPath $path)) {
+        throw '用户目录已重定向、含链接或不可访问，请检查当前用户及存储设置。'
+    }
+    $path
+}
+
+# A partial scan must not look like an empty directory. Keep warnings bounded.
+function Add-ScanSkip([hashtable]$Scan, [string]$Path) {
+    if ($null -eq $Scan) { return }
+    if (-not $Scan['Skipped']) { $Scan.FirstSkipped = $Path }
+    $Scan['Skipped'] += 1
+}
+
+function Write-ScanSummary([hashtable]$Scan) {
+    if ($Scan['Skipped']) {
+        Write-Warning "扫描不完整。已跳过 $($Scan.Skipped) 个不可访问、失效或含链接的路径，结果仅覆盖可读范围。首个跳过的路径为 $($Scan.FirstSkipped)"
+    }
+}
+
 function Get-SystemFileInfo {
     # Enumerate the parent because the provider cannot open locked system files.
-    param([Parameter(Mandatory)][string]$Path)
-    Get-ChildItem -LiteralPath (Split-Path -Parent $Path) -Force -File -Filter (Split-Path -Leaf $Path) -ErrorAction SilentlyContinue |
-        Select-Object -First 1
+    param([Parameter(Mandatory)][string]$Path, [hashtable]$Scan)
+    try {
+        Get-ChildItem -LiteralPath (Split-Path -Parent $Path) -Force -File -Filter (Split-Path -Leaf $Path) -ErrorAction Stop |
+            Select-Object -First 1
+    } catch { Add-ScanSkip $Scan $Path }
 }
 
 function Test-LocalPath {
@@ -57,10 +93,27 @@ function Test-LocalPath {
     } catch { return $false }
 }
 
+function Get-LocalDirectories {
+    param([Parameter(Mandatory)][string]$Path, [hashtable]$Scan, [string]$NamePattern = '.*')
+    if (-not (Test-LocalPath $Path)) { Add-ScanSkip $Scan $Path; return }
+    try {
+        $dirs = [IO.DirectoryInfo]::new($Path).GetDirectories()
+    } catch { Add-ScanSkip $Scan $Path; return }
+    foreach ($dir in $dirs) {
+        if ($dir.Name -cnotmatch "\A(?:$NamePattern)\z") { continue }
+        if ($dir.Attributes -band [IO.FileAttributes]::ReparsePoint) {
+            Add-ScanSkip $Scan $dir.FullName
+            continue
+        }
+        $dir
+    }
+}
+
 function Get-LocalFiles {
     # Walk without -Recurse: Windows PowerShell 5.1 can follow reparse points.
-    param([Parameter(Mandatory)][string]$Path, [switch]$ReportSkipped)
+    param([Parameter(Mandatory)][string]$Path, [switch]$ReportSkipped, [switch]$TopOnly, [hashtable]$Scan)
     if (-not (Test-LocalPath $Path)) {
+        Add-ScanSkip $Scan $Path
         if ($ReportSkipped) { Write-Warning "目录不存在、不可读或包含链接，已跳过 $Path" }
         return
     }
@@ -69,23 +122,32 @@ function Get-LocalFiles {
     while ($pending.Count) {
         $dir = $pending.Pop()
         try {
-            if ([IO.File]::GetAttributes($dir.FullName) -band [IO.FileAttributes]::ReparsePoint) { continue }
+            if ([IO.File]::GetAttributes($dir.FullName) -band [IO.FileAttributes]::ReparsePoint) {
+                Add-ScanSkip $Scan $dir.FullName
+                continue
+            }
             $children = $dir.GetFileSystemInfos()
         } catch {
+            Add-ScanSkip $Scan $dir.FullName
             if ($ReportSkipped) { Write-Warning "无法读取 $($dir.FullName)，已跳过。" }
             continue
         }
         foreach ($item in $children) {
-            if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) { continue }
-            if ($item -is [IO.DirectoryInfo]) { $pending.Push($item) }
+            if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) {
+                Add-ScanSkip $Scan $item.FullName
+                continue
+            }
+            if ($item -is [IO.DirectoryInfo]) {
+                if (-not $TopOnly) { $pending.Push($item) }
+            }
             else { $item }
         }
     }
 }
 
 function Get-FolderSize {
-    param([Parameter(Mandatory)][string]$Path)
-    $measured = Get-LocalFiles $Path | Measure-Object Length -Sum
+    param([Parameter(Mandatory)][string]$Path, [hashtable]$Scan)
+    $measured = Get-LocalFiles $Path -Scan $Scan | Measure-Object Length -Sum
     if ($null -ne $measured) { [long]$measured.Sum } else { [long]0 }
 }
 

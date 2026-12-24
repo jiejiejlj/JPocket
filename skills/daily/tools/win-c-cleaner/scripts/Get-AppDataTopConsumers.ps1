@@ -19,15 +19,20 @@ param(
 Assert-Windows10Plus
 
 function Get-TopFolders([string]$Root, [int]$N, [double]$Min) {
-    if (-not (Test-LocalPath $Root)) { return }
-    Get-ChildItem -LiteralPath $Root -Directory -Force -ErrorAction SilentlyContinue | ForEach-Object {
+    $scan = @{Skipped = 0}
+    Get-LocalDirectories $Root -Scan $scan | ForEach-Object {
+        $skippedBefore = $scan.Skipped
+        $bytes = Get-FolderSize -Path $_.FullName -Scan $scan
+        $sizeGB = if ($bytes -or $scan.Skipped -eq $skippedBefore) { [math]::Round($bytes / 1GB, 2) }
         [PSCustomObject]@{
             Name   = $_.Name
-            SizeGB = [math]::Round((Get-FolderSize -Path $_.FullName) / 1GB, 2)
+            SizeGB = $sizeGB
+            Skipped = $scan.Skipped - $skippedBefore
         }
     } | Where-Object { $_.SizeGB -ge $Min } |
         Sort-Object SizeGB -Descending |
         Select-Object -First $N
+    Write-ScanSummary $scan
 }
 
 Write-Section "AppData\Local Top $TopN ($env:LOCALAPPDATA)"

@@ -41,29 +41,40 @@ $candidates = @(
     "$Drive\swapfile.sys",
     "$Drive\Windows\MEMORY.DMP"
 )
+$scan = @{Skipped = 0}
 foreach ($p in $candidates) {
     # Test-Path/Get-Item report kernel-locked files (hiberfil, pagefile,
     # swapfile) as missing; Get-SystemFileInfo enumerates the parent instead.
-    $item = Get-SystemFileInfo -Path $p
+    $item = Get-SystemFileInfo -Path $p -Scan $scan
     if ($item) {
         "  {0,-35} {1}" -f $p, (Format-GB $item.Length) | Write-Host
     }
 }
 
-if (-not $ScanFolders) { return }
+if (-not $ScanFolders) { Write-ScanSummary $scan; return }
 Write-Host "仅估算可读取的文件，跳过重解析点。硬链接可能重复计数。"
+$rootItems = try {
+    foreach ($entry in [IO.DirectoryInfo]::new("$Drive\").GetFileSystemInfos()) {
+        if ($entry.Attributes -band [IO.FileAttributes]::ReparsePoint) { Add-ScanSkip $scan $entry.FullName }
+        else { $entry }
+    }
+} catch { Add-ScanSkip $scan "$Drive\" }
 Write-Host "C 盘根目录 Top $TopN 其他文件:" -ForegroundColor Yellow
-Get-ChildItem -LiteralPath "$Drive\" -File -Force -ErrorAction SilentlyContinue |
-    Where-Object { $_.FullName -notin $candidates -and -not ($_.Attributes -band [IO.FileAttributes]::ReparsePoint) } |
+$rootItems | Where-Object { $_ -is [IO.FileInfo] -and $_.FullName -notin $candidates } |
     Sort-Object Length -Descending | Select-Object -First $TopN FullName,
         @{Name='SizeGB';Expression={[math]::Round($_.Length / 1GB, 2)}} | Format-Table -AutoSize
 Write-Host "C 盘根目录 Top $TopN 大文件夹:" -ForegroundColor Yellow
-Get-ChildItem -LiteralPath "$Drive\" -Directory -Force -ErrorAction SilentlyContinue | ForEach-Object {
+$rootItems | Where-Object { $_ -is [IO.DirectoryInfo] } | ForEach-Object {
+    $skippedBefore = $scan.Skipped
+    $bytes = Get-FolderSize -Path $_.FullName -Scan $scan
+    $sizeGB = if ($bytes -or $scan.Skipped -eq $skippedBefore) { [math]::Round($bytes / 1GB, 2) }
     [PSCustomObject]@{
         Folder  = $_.FullName
-        SizeGB  = [math]::Round((Get-FolderSize -Path $_.FullName) / 1GB, 2)
+        SizeGB  = $sizeGB
+        Skipped = $scan.Skipped - $skippedBefore
     }
 } | Sort-Object SizeGB -Descending | Select-Object -First $TopN | Format-Table -AutoSize
+Write-ScanSummary $scan
 
 Write-Host ""
 Write-Host "可用空间: $free GB / $total GB" -ForegroundColor Green

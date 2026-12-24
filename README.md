@@ -22,7 +22,7 @@ JPocket 是一个适用于 Claude Code、Codex 和其他 Agent Skills 工具的�
 
 ### 日常使用
 
-[工具](skills/daily/tools/) · [Windows C 盘空间分析和清理](skills/daily/tools/win-c-cleaner/SKILL.md) 可用 `jpocket:win-c-cleaner` 或 `jpocket-daily:win-c-cleaner` 调用。可以先说「看看 C 盘空间都用在哪了，先不要删文件」。默认只检查，实际清理要逐项确认。
+[工具](skills/daily/tools/) · [Windows C 盘空间分析和清理](skills/daily/tools/win-c-cleaner/SKILL.md) 可用 `jpocket:win-c-cleaner` 或 `jpocket-daily:win-c-cleaner` 调用。可以先说「看看 C 盘空间都用在哪了」或「分别预览 Chrome 和飞书的普通、代码和 GPU 缓存」。默认只检查。清理前需确认并退出对应应用，保留 `CacheStorage` 和个人数据。
 
 ### 开发工作
 
