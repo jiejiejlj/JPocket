@@ -55,15 +55,15 @@
       "category": "Productivity"
     },
     {
-      "name": "jpocket-daily",
+      "name": "jpocket-tools",
       "source": {
         "source": "local",
-        "path": "./skills/daily"
+        "path": "./skills/tools"
       },
-      "displayName": "JPocket Daily · 日常使用",
-      "description": "日常工具，包括 Windows C 盘空间分析和清理。",
+      "displayName": "JPocket Tools · 实用工具",
+      "description": "实用工具，包括 Windows C 盘空间分析和清理。",
       "skills": [
-        "./tools/win-c-cleaner"
+        "./win-c-cleaner"
       ],
       "policy": {
         "installation": "AVAILABLE",

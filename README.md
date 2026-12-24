@@ -6,7 +6,7 @@ JPocket 是一个适用于 Claude Code、Codex 和其他 Agent Skills 工具的�
 > Install it in Claude Code with `/plugin marketplace add jiejiejlj/JPocket` then `/plugin install jpocket@jpocket`,
 > in Codex with `codex plugin marketplace add jiejiejlj/JPocket` then `codex plugin add jpocket@jpocket`,
 > or in any other Agent Skills tool with `npx skills add jiejiejlj/JPocket`.
-> Choose `jpocket-dev@jpocket` for development skills or `jpocket-daily@jpocket` for everyday tools.
+> Choose `jpocket-dev@jpocket` for development skills or `jpocket-tools@jpocket` for utilities.
 
 ## 选择安装范围
 
@@ -14,15 +14,15 @@ JPocket 是一个适用于 Claude Code、Codex 和其他 Agent Skills 工具的�
 | --- | --- |
 | `jpocket@jpocket` | 全部技能，保留 `jpocket:技能名` 的调用方式 |
 | `jpocket-dev@jpocket` | [开发工作](skills/dev/)下的所有技能，包括对话协作、工程规则、项目审核和知识维护 |
-| `jpocket-daily@jpocket` | [日常使用](skills/daily/)下的所有技能，包括 Windows C 盘空间分析和清理 |
+| `jpocket-tools@jpocket` | [实用工具](skills/tools/)下的所有技能，包括 Windows C 盘空间分析和清理 |
 
 已安装全量包时无需再装分包，以免重复加载同一个技能。
 
 ## 按任务找技能
 
-### 日常使用
+### 实用工具
 
-[工具](skills/daily/tools/) · [Windows C 盘空间分析和清理](skills/daily/tools/win-c-cleaner/SKILL.md) 可用 `jpocket:win-c-cleaner` 或 `jpocket-daily:win-c-cleaner` 调用。可以先说「看看 C 盘空间都用在哪了」或「分别预览 Chrome 和飞书的普通、代码和 GPU 缓存」。默认只检查。清理前需确认并退出对应应用，保留 `CacheStorage` 和个人数据。
+[Windows C 盘空间分析和清理](skills/tools/win-c-cleaner/SKILL.md) 可用 `jpocket:win-c-cleaner` 或 `jpocket-tools:win-c-cleaner` 调用。可以先说「看看 C 盘空间都用在哪了」或「分别预览 Chrome 和飞书的普通、代码和 GPU 缓存」。默认只检查。清理应用缓存前需确认并退出对应应用，保留 `CacheStorage` 和个人数据。
 
 ### 开发工作
 
@@ -37,7 +37,7 @@ JPocket 是一个适用于 Claude Code、Codex 和其他 Agent Skills 工具的�
 
 ## 安装
 
-每个客户端只需添加一次 JPocket 插件目录。下面的命令安装全量包。只需要某个分包时，将第二条命令中的 `jpocket@jpocket` 换成 `jpocket-dev@jpocket` 或 `jpocket-daily@jpocket`。
+每个客户端只需添加一次 JPocket 插件目录。下面的命令安装全量包。只需要某个分包时，将第二条命令中的 `jpocket@jpocket` 换成 `jpocket-dev@jpocket` 或 `jpocket-tools@jpocket`。
 
 ### Claude Code
 
@@ -50,7 +50,7 @@ JPocket 是一个适用于 Claude Code、Codex 和其他 Agent Skills 工具的�
 
 Claude Code 2.1.275 及以上也可以一步完成：`/plugin install jpocket --marketplace jiejiejlj/JPocket`。
 
-只装日常包时运行 `/plugin install jpocket-daily@jpocket`。
+只装工具包时运行 `/plugin install jpocket-tools@jpocket`。
 
 ### Codex
 
@@ -59,7 +59,7 @@ codex plugin marketplace add jiejiejlj/JPocket
 codex plugin add jpocket@jpocket
 ```
 
-只装日常包时运行 `codex plugin add jpocket-daily@jpocket`。也可以在 Codex App 的插件列表里选择 JPocket 来源，再选全量包或分包。
+只装工具包时运行 `codex plugin add jpocket-tools@jpocket`。也可以在 Codex App 的插件列表里选择 JPocket 来源，再选全量包或分包。
 
 在本项目测试的 Codex CLI 0.177.1 中，默认提供给模型的技能列表显示名称和路径，省略描述。想让描述也参与技能选择，可以单次运行 `codex -c features.omit_skill_descriptions=false`。用 `codex features list` 核对本机开关。显示描述仍不能保证规则一定触发。
 
@@ -77,6 +77,8 @@ npx skills add jiejiejlj/JPocket
 - Codex 运行 `codex plugin marketplace upgrade jpocket`，再开启新会话。
 
 已安装 `jpocket@jpocket` 的用户可直接更新，原调用名保持不变。
+
+从 0.14.0 起，`win-c-cleaner` 归入工具包。以前单独安装了 `jpocket-daily` 来清理 C 盘的用户，请停用旧包，更新插件目录后改装 `jpocket-tools@jpocket`，并将调用名改为 `jpocket-tools:win-c-cleaner`。
 
 如果以前单独安装了 `jpocket-rule`、`jpocket-chat`、`jpocket-audit` 或 `jpocket-mgr`，请停用旧包，更新插件目录后改装 `jpocket-dev@jpocket` 或 `jpocket@jpocket`。项目指令中引用了完整调用名的，也要相应更新插件前缀。例如改装开发包后，`jpocket-chat:chat-handoff` 改为 `jpocket-dev:chat-handoff`。
 
@@ -96,13 +98,14 @@ JPocket 用 `mgr-` 标识管理类 Skill。可以分别告诉 Agent「为这个�
 
 ## 开发
 
-把整个技能目录放在 `skills/dev/` 或 `skills/daily/` 下，可以按需再分子目录。只有一级目录决定安装包，子目录用于整理文件。例如 `skills/dev/plan/` 已为开发计划预留。加入或移动技能后运行 `sync-packages`，脚本会同步两个客户端的全量清单和插件目录。空目录不会生成安装入口。仓库约定见 [AGENTS.md](AGENTS.md)。
+开发技能放在 `skills/dev/`，日常技能放在 `skills/daily/`，工具技能放在 `skills/tools/`。一级目录决定安装包，子目录用于整理文件。例如 `skills/dev/plan/` 已为开发计划预留。加入或移动技能后运行 `sync-packages`，脚本会同步两个客户端的全量清单和插件目录。空目录不会生成安装入口。仓库约定见 [AGENTS.md](AGENTS.md)。
 
 编写或审核 `rule-*` 时，参阅 [Rule 类 Skill 编写指南](docs/rule-skill-guide.md)，了解触发条件、正文格式、授权边界和复测方法。管理类 Skill 的授权边界和复测场景见[管理类 Skill 指南](docs/mgr-skill-guide.md)。
 
 ```
 python3 scripts/jpocket.py new <名字> --group dev/plan  # 在开发计划目录新建技能
 python3 scripts/jpocket.py new <名字> --group daily     # 在日常目录新建技能
+python3 scripts/jpocket.py new <名字> --group tools     # 在工具目录新建技能
 python3 scripts/jpocket.py sync-packages   # 新增、移动、改名或移除 skill 后同步清单
 python3 scripts/jpocket.py validate        # 检查所有 skill 和插件清单
 python3 scripts/jpocket.py bump <版本号>    # 同时修改两个 plugin.json 的版本号
@@ -121,7 +124,7 @@ python3 scripts/jpocket.py unlink          # 移除这些链接
 
 ### Gutiz 的 [win-c-cleaner](https://github.com/Gutiz/win-c-cleaner)
 
-JPocket 收录了这个技能及其 PowerShell 脚本，调整了预览、确认、驱动筛选和备份校验。详见[上游提交与本地改动](skills/daily/tools/win-c-cleaner/UPSTREAM.md)。该技能采用 [Apache-2.0 许可](skills/daily/tools/win-c-cleaner/LICENSE)。
+JPocket 收录了这个技能及其 PowerShell 脚本，调整了预览、确认、驱动筛选和备份校验。详见[上游提交与本地改动](skills/tools/win-c-cleaner/UPSTREAM.md)。该技能采用 [Apache-2.0 许可](skills/tools/win-c-cleaner/LICENSE)。
 
 ### Lauren Tan（poteto）的 [pstack](https://github.com/cursor/plugins/tree/main/pstack)
 

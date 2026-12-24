@@ -2,7 +2,7 @@
 # Offline. Only temporary fixtures contain writable targets.
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
-$sourceDir = Join-Path $PSScriptRoot '..\skills\daily\tools\win-c-cleaner\scripts'
+$sourceDir = Join-Path $PSScriptRoot '..\skills\tools\win-c-cleaner\scripts'
 function Assert-True($Condition, $Message) { if (-not $Condition) { throw $Message } }
 function Assert-Rejected([scriptblock]$Run, [string]$Pattern) {
     try { & $Run | Out-Null } catch {
