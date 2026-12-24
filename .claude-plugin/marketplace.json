@@ -39,6 +39,15 @@
         "./rule/rule-redesign-from-first-principles",
         "./rule/rule-subtract-before-you-add"
       ]
+    },
+    {
+      "name": "jpocket-daily",
+      "source": "./skills/daily",
+      "displayName": "JPocket Daily · 日常使用",
+      "description": "日常工具，包括 Windows C 盘空间分析和清理。",
+      "skills": [
+        "./tools/win-c-cleaner"
+      ]
     }
   ]
 }

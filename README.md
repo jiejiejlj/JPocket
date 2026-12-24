@@ -6,7 +6,7 @@ JPocket 是一个适用于 Claude Code、Codex 和其他 Agent Skills 工具的�
 > Install it in Claude Code with `/plugin marketplace add jiejiejlj/JPocket` then `/plugin install jpocket@jpocket`,
 > in Codex with `codex plugin marketplace add jiejiejlj/JPocket` then `codex plugin add jpocket@jpocket`,
 > or in any other Agent Skills tool with `npx skills add jiejiejlj/JPocket`.
-> For development skills only, install `jpocket-dev@jpocket` instead of the full plugin.
+> Choose `jpocket-dev@jpocket` for development skills or `jpocket-daily@jpocket` for everyday tools.
 
 ## 选择安装范围
 
@@ -14,10 +14,17 @@ JPocket 是一个适用于 Claude Code、Codex 和其他 Agent Skills 工具的�
 | --- | --- |
 | `jpocket@jpocket` | 全部技能，保留 `jpocket:技能名` 的调用方式 |
 | `jpocket-dev@jpocket` | [开发工作](skills/dev/)下的所有技能，包括对话协作、工程规则、项目审核和知识维护 |
+| `jpocket-daily@jpocket` | [日常使用](skills/daily/)下的所有技能，包括 Windows C 盘空间分析和清理 |
 
-[日常使用](skills/daily/) 暂时留空，加入首个技能并同步清单后会提供 `jpocket-daily@jpocket`。目前全量包和开发包包含相同的 20 个技能，选一个安装即可。以后想一起获取日常技能，选择全量包。
+已安装全量包时无需再装分包，以免重复加载同一个技能。
 
 ## 按任务找技能
+
+### 日常使用
+
+[工具](skills/daily/tools/) · [Windows C 盘空间分析和清理](skills/daily/tools/win-c-cleaner/SKILL.md) 可用 `jpocket:win-c-cleaner` 或 `jpocket-daily:win-c-cleaner` 调用。可以先说「看看 C 盘空间都用在哪了，先不要删文件」。默认只检查，实际清理要逐项确认。
+
+### 开发工作
 
 下面是开发包内的分类。可以按名称前缀搜索，例如 `chat-`。会话交接在全量包中叫 `jpocket:chat-handoff`，在开发包中叫 `jpocket-dev:chat-handoff`。
 
@@ -30,7 +37,7 @@ JPocket 是一个适用于 Claude Code、Codex 和其他 Agent Skills 工具的�
 
 ## 安装
 
-每个客户端只需添加一次 JPocket 插件目录。下面的命令安装全量包，只需要开发技能时，将第二条命令中的 `jpocket@jpocket` 换成 `jpocket-dev@jpocket`。
+每个客户端只需添加一次 JPocket 插件目录。下面的命令安装全量包。只需要某个分包时，将第二条命令中的 `jpocket@jpocket` 换成 `jpocket-dev@jpocket` 或 `jpocket-daily@jpocket`。
 
 ### Claude Code
 
@@ -43,7 +50,7 @@ JPocket 是一个适用于 Claude Code、Codex 和其他 Agent Skills 工具的�
 
 Claude Code 2.1.275 及以上也可以一步完成：`/plugin install jpocket --marketplace jiejiejlj/JPocket`。
 
-只装开发包时运行 `/plugin install jpocket-dev@jpocket`。
+只装日常包时运行 `/plugin install jpocket-daily@jpocket`。
 
 ### Codex
 
@@ -52,7 +59,7 @@ codex plugin marketplace add jiejiejlj/JPocket
 codex plugin add jpocket@jpocket
 ```
 
-只装开发包时运行 `codex plugin add jpocket-dev@jpocket`。也可以在 Codex App 的插件列表里选择 JPocket 来源，再选全量包或分包。
+只装日常包时运行 `codex plugin add jpocket-daily@jpocket`。也可以在 Codex App 的插件列表里选择 JPocket 来源，再选全量包或分包。
 
 在本项目测试的 Codex CLI 0.177.1 中，默认提供给模型的技能列表显示名称和路径，省略描述。想让描述也参与技能选择，可以单次运行 `codex -c features.omit_skill_descriptions=false`。用 `codex features list` 核对本机开关。显示描述仍不能保证规则一定触发。
 
@@ -111,6 +118,10 @@ python3 scripts/jpocket.py unlink          # 移除这些链接
 脚本只依赖 Python 3.9+ 标准库。测试：`python3 -m unittest discover -s tests -v`。
 
 ## 参考
+
+### Gutiz 的 [win-c-cleaner](https://github.com/Gutiz/win-c-cleaner)
+
+JPocket 收录了这个技能及其 PowerShell 脚本，调整了预览、确认、驱动筛选和备份校验。详见[上游提交与本地改动](skills/daily/tools/win-c-cleaner/UPSTREAM.md)。该技能采用 [Apache-2.0 许可](skills/daily/tools/win-c-cleaner/LICENSE)。
 
 ### Lauren Tan（poteto）的 [pstack](https://github.com/cursor/plugins/tree/main/pstack)
 

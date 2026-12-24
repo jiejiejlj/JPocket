@@ -1,0 +1,37 @@
+﻿# Modified by JPocket from Gutiz/win-c-cleaner (Apache-2.0). See ../UPSTREAM.md.
+#Requires -Version 5.1
+<#
+.SYNOPSIS
+  Audit AppData\Local and AppData\Roaming top consumers.
+.PARAMETER TopN
+  Number of folders to display per location (default 15).
+.PARAMETER MinGB
+  Minimum size in GB to include (default 0.1).
+#>
+[CmdletBinding()]
+param(
+    [ValidateRange(1,100)][int]$TopN = 15,
+    [double]$MinGB = 0.1
+)
+
+. "$PSScriptRoot\_Common.ps1"
+
+Assert-Windows10Plus
+
+function Get-TopFolders([string]$Root, [int]$N, [double]$Min) {
+    if (-not (Test-LocalPath $Root)) { return }
+    Get-ChildItem -LiteralPath $Root -Directory -Force -ErrorAction SilentlyContinue | ForEach-Object {
+        [PSCustomObject]@{
+            Name   = $_.Name
+            SizeGB = [math]::Round((Get-FolderSize -Path $_.FullName) / 1GB, 2)
+        }
+    } | Where-Object { $_.SizeGB -ge $Min } |
+        Sort-Object SizeGB -Descending |
+        Select-Object -First $N
+}
+
+Write-Section "AppData\Local Top $TopN ($env:LOCALAPPDATA)"
+Get-TopFolders $env:LOCALAPPDATA $TopN $MinGB | Format-Table -AutoSize
+
+Write-Section "AppData\Roaming Top $TopN ($env:APPDATA)"
+Get-TopFolders $env:APPDATA $TopN $MinGB | Format-Table -AutoSize

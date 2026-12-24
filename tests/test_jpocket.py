@@ -300,6 +300,17 @@ class PackageTest(TempDirTestCase):
     def catalog(self, path):
         return json.loads(path.read_text(encoding="utf-8"))
 
+    def test_daily_tools_are_discoverable_in_both_catalogs(self):
+        folder = self.tmp / "skills/daily/tools/win-c-cleaner"
+        folder.mkdir(parents=True)
+        (folder / "SKILL.md").write_text(skill_md(folder.name), encoding="utf-8")
+        jpocket.sync_packages(self.tmp)
+        for path in (self.claude, self.codex):
+            plugins = {e["name"]: e for e in self.catalog(path)["plugins"]}
+            self.assertEqual(plugins["jpocket-daily"]["skills"], ["./tools/win-c-cleaner"])
+            self.assertIn("Windows", plugins["jpocket-daily"]["description"])
+            self.assertNotIn("./tools/win-c-cleaner", plugins["jpocket-dev"]["skills"])
+
     def test_sync_preserves_full_install_and_partitions_skills_in_both_catalogs(self):
         paths = [self.claude, self.codex]
         for path in paths:

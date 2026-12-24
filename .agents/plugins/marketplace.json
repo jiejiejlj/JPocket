@@ -53,6 +53,23 @@
         "authentication": "ON_INSTALL"
       },
       "category": "Productivity"
+    },
+    {
+      "name": "jpocket-daily",
+      "source": {
+        "source": "local",
+        "path": "./skills/daily"
+      },
+      "displayName": "JPocket Daily · 日常使用",
+      "description": "日常工具，包括 Windows C 盘空间分析和清理。",
+      "skills": [
+        "./tools/win-c-cleaner"
+      ],
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity"
     }
   ]
 }

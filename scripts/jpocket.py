@@ -29,7 +29,7 @@ MANIFEST_FILES = VERSION_FILES + MARKETPLACE_FILES
 # Only top-level domains are installable. Subfolders organize the same package.
 PACKAGE_INFO = {
     "dev": ("开发工作", "开发中的对话协作、工程设计、项目审核和知识维护。"),
-    "daily": ("日常使用", "日常沟通、写作和资料整理等任务。"),
+    "daily": ("日常使用", "日常工具，包括 Windows C 盘空间分析和清理。"),
 }
 DEV_SHORTCUTS = ("rule", "chat", "audit", "mgr", "plan")
 # Not named SKILL.md, so installers that scan the repo never mistake it for a skill.
