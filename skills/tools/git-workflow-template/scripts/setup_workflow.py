@@ -1,6 +1,7 @@
 """Preview or add a Git workflow guide and its AGENTS.md entry. No Git operations."""
 import argparse
 import difflib
+import os
 import re
 import sys
 import tempfile
@@ -9,6 +10,12 @@ from urllib.parse import unquote
 
 
 ASSETS = Path(__file__).resolve().parents[1] / "assets"
+PROJECT_DOCS = {
+    "contributing": ("CONTRIBUTING.md", "贡献指南", "项目约定"),
+    "testing": ("TESTING.md", "验收步骤", "验收要求"),
+    "changelog": ("CHANGELOG.md", "更新记录", "更新说明"),
+    "pr_template": (".github/pull_request_template.md", "PR 模板", "项目要求"),
+}
 
 
 def ref_name(value):
@@ -38,6 +45,19 @@ def read_file(path):
     if not path.is_file():
         raise ValueError(f"目标不是普通文件 {path}")
     return path.read_bytes().decode("utf-8")
+
+
+def project_links(root, guide):
+    """Link from the guide to existing project files, including for a nested --doc."""
+    links = {}
+    for key, (name, label, fallback) in PROJECT_DOCS.items():
+        path = root / name
+        if path != guide and path.is_file() and path.resolve() == path:
+            relative = Path(os.path.relpath(path, guide.parent)).as_posix()
+            links[key] = f"[{label}]({relative})"
+        else:
+            links[key] = fallback
+    return links
 
 
 def render(name, values):
@@ -102,6 +122,7 @@ def plan(root, args):
                   doc=doc.as_posix().replace(" ", "%20"))
     changes = []
     if existing is None:
+        values.update(project_links(root, guide))
         changes.append((guide, None, render("development-workflow.md", values)))
     elif not existing.lstrip("\ufeff").strip():
         raise ValueError(f"已有指南为空，请先核对内容 {doc}")

@@ -57,6 +57,32 @@ class WorkflowSkillTests(unittest.TestCase):
             self.assertTrue(any(ref in cmd for cmd in commands), commands)
         self.assertFalse(self.guide.exists())
 
+    def test_new_guide_links_only_to_existing_project_documents(self):
+        documents = ["CONTRIBUTING.md", "TESTING.md", "CHANGELOG.md", ".github/pull_request_template.md"]
+        for name in documents:
+            path = self.root / name
+            path.parent.mkdir(exist_ok=True)
+            path.write_bytes(b"# Team rules\n")
+        self.invoke("--apply", "--doc", "handbook/team/git.md")
+        guide = self.root / "handbook/team/git.md"
+        text = guide.read_text(encoding="utf-8")
+        targets = re.findall(r"\]\(([^)#]+)\)", text)
+        self.assertCountEqual(
+            [(guide.parent / t).resolve() for t in targets],
+            [(self.root / name).resolve() for name in documents],
+        )
+        for name in documents:
+            self.assertEqual((self.root / name).read_bytes(), b"# Team rules\n")
+
+    def test_empty_project_has_no_dangling_guide_links(self):
+        self.invoke("--apply")
+        text = self.guide.read_text(encoding="utf-8")
+        self.assertNotIn("{{", text)
+        self.assertNotRegex(text, r"\]\([^#]")
+        headings = {h.lower().replace(" ", "-") for h in re.findall(r"^## (.+)$", text, re.M)}
+        for anchor in re.findall(r"\]\(#([^)]+)\)", text):
+            self.assertIn(anchor, headings)
+
     def test_other_references_do_not_replace_the_entry(self):
         index = "[团队规范](./docs/development-workflow.md#约定)\r\n".encode("utf-8-sig")
         self.agents.write_bytes(index)
