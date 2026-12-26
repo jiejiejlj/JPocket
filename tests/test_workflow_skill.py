@@ -8,6 +8,7 @@ from pathlib import Path
 
 
 SCRIPT = Path(__file__).resolve().parents[1] / "skills/tools/git-workflow-template/scripts/setup_workflow.py"
+ENTRY = "## git workflow template\n\n[Git 工作流索引](docs/development-workflow.md)\n"
 
 
 class WorkflowSkillTests(unittest.TestCase):
@@ -32,7 +33,7 @@ class WorkflowSkillTests(unittest.TestCase):
         self.assertEqual(list(self.root.iterdir()), [])
         self.invoke("--apply")
         index = self.agents.read_bytes()
-        self.assertIn(b"](docs/development-workflow.md)", index)
+        self.assertEqual(index.decode("utf-8"), ENTRY)
         self.assertTrue(self.guide.is_file())
         edited = self.guide.read_bytes() + b"\n## Local release checks\n"
         self.guide.write_bytes(edited)
@@ -48,31 +49,75 @@ class WorkflowSkillTests(unittest.TestCase):
         index = self.agents.read_bytes()
         self.assertTrue(index.startswith(original))
         self.assertNotIn(b"\n", index.replace(b"\r\n", b""))
-        self.assertIn(b"](guides/git.md)", index)
+        expected = ENTRY.replace("docs/development-workflow.md", "guides/git.md").replace("\n", "\r\n")
+        self.assertEqual(index, original + b"\r\n" + expected.encode())
         text = (self.root / "guides/git.md").read_text(encoding="utf-8")
         commands = re.findall(r"\bgit [^`\r\n]+", text)
         for ref in ("upstream/develop", "upstream/trunk"):
             self.assertTrue(any(ref in cmd for cmd in commands), commands)
         self.assertFalse(self.guide.exists())
 
-    def test_existing_link_and_guide(self):
+    def test_other_references_do_not_replace_the_entry(self):
         index = "[团队规范](./docs/development-workflow.md#约定)\r\n".encode("utf-8-sig")
         self.agents.write_bytes(index)
         self.guide.parent.mkdir()
         content = "## 约定\r\n\r\n自定义规则".encode()
         self.guide.write_bytes(content)
         self.invoke("--apply")
-        self.assertEqual(self.agents.read_bytes(), index)
+        expected = index + b"\r\n" + ENTRY.replace("\n", "\r\n").encode()
+        self.assertEqual(self.agents.read_bytes(), expected)
+        self.invoke("--apply")
+        self.assertEqual(self.agents.read_bytes(), expected)
         self.assertEqual(self.guide.read_bytes(), content)
 
+    def test_migrate_only_the_old_generated_paragraph(self):
+        old = ("**[开发流程与分支规范](docs/development-workflow.md)**　开始或继续任务前，"
+               "查看 `git status -sb`，保留已有改动。按指南确认任务类型、工作分支、合并目标和验证步骤。")
+        before = "# 开发约定\r\n\r\n" + old + "\r\n\r\n## 发布\r\n\r\n保留这段。"
+        self.agents.write_bytes(before.encode("utf-8-sig"))
+        self.invoke()
+        self.assertEqual(self.agents.read_bytes(), before.encode("utf-8-sig"))
+        self.invoke("--apply")
+        expected = before.replace(old, ENTRY.rstrip().replace("\n", "\r\n")).encode("utf-8-sig")
+        self.assertEqual(self.agents.read_bytes(), expected)
+        self.invoke("--apply")
+        self.assertEqual(self.agents.read_bytes(), expected)
+
+        notes = "# 约定\n\n" + old + "\n\n保留这段。\n"
+        self.agents.write_bytes(notes.encode())
+        self.invoke("--apply")
+        self.assertEqual(self.agents.read_text(encoding="utf-8"), "# 约定\n\n保留这段。\n\n" + ENTRY)
+        self.invoke("--apply")
+
+    def test_conflicting_sections_are_not_overwritten(self):
+        for text in (ENTRY * 2, ENTRY + "\n项目自定义规则。\n"):
+            with self.subTest(text=text):
+                self.agents.write_bytes(text.encode())
+                self.invoke("--apply", success=False)
+                self.assertEqual(self.agents.read_bytes(), text.encode())
+                self.assertFalse(self.guide.exists())
+
+    def test_fill_empty_section_before_next_heading(self):
+        original = "# 项目\n\n## git workflow template\n\n## 发布\n\n说明\n"
+        self.agents.write_bytes(original.encode())
+        self.invoke("--apply")
+        self.assertEqual(self.agents.read_text(encoding="utf-8"), "# 项目\n\n" + ENTRY + "\n## 发布\n\n说明\n")
+
+    def test_keep_custom_entry_and_surrounding_sections(self):
+        original = "## git workflow template\n\n[团队规范](./docs/development-workflow.md)\n\n## 发布\n"
+        self.agents.write_bytes(original.encode())
+        self.invoke("--apply")
+        self.assertEqual(self.agents.read_bytes(), original.encode())
+        self.assertTrue(self.guide.is_file())
+
     def test_example_link_is_not_an_entry(self):
-        example = "# 项目\n\n## Git 工作流\n\n```md\n[示例](指南/分支%20管理.md)\n```"
+        example = "# 项目\n\n## Git 工作流\n\n```md\n## git workflow template\n\n[示例](指南/分支%20管理.md)\n```"
         self.agents.write_text(example, encoding="utf-8")
         args = ("--apply", "--doc", "指南/分支 管理.md")
         self.invoke(*args)
         text = self.agents.read_text(encoding="utf-8")
         self.assertTrue(text.startswith(example))
-        self.assertIn("](指南/分支%20管理.md)", text[len(example):])
+        self.assertEqual(text[len(example):], "\n\n" + ENTRY.replace("docs/development-workflow.md", "指南/分支%20管理.md"))
         self.assertEqual(text.count("## Git 工作流"), 1)
         self.assertTrue((self.root / "指南/分支 管理.md").is_file())
         self.invoke(*args)

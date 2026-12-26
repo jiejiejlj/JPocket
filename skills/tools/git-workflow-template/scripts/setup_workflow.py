@@ -3,6 +3,7 @@ import argparse
 import difflib
 import re
 import sys
+import tempfile
 from pathlib import Path
 from urllib.parse import unquote
 
@@ -51,16 +52,44 @@ def render(name, values):
     return re.sub(r"{{([^{}]+)}}", replace, template)
 
 
-def linked(text, doc):
-    # Ignore examples and comments. Match by destination, independent of link text.
-    text = re.sub(r"(?ms)^ {0,3}(`{3,}|~{3,}).*?^ {0,3}\1[ \t]*\r?$|<!--.*?-->", "", text)
-    text = re.sub(r"`[^`\n]*`", "", text)
-    links = re.finditer(r"(?:\]\(\s*|^ {0,3}\[[^\n]+?\]:\s*)(?:<([^>]+)>|([^\s)]+))", text, re.M)
-    for link in links:
-        target = re.split(r"[?#]", link[1] or link[2], maxsplit=1)[0]
-        if Path(unquote(target)) == doc:
-            return True
-    return False
+def update_entry(text, values):
+    newline = "\r\n" if "\r\n" in text else "\n"
+    entry = render("agents-entry.md", values).replace("\n", newline)
+    title = entry.splitlines()[0]
+    # Mask examples and comments without changing offsets into the original text.
+    visible = re.sub(r"(?ms)^ {0,3}(`{3,}|~{3,}).*?^ {0,3}\1[ \t]*\r?$|<!--.*?-->",
+                     lambda m: re.sub(r"[^\r\n]", " ", m[0]), text)
+    headings = list(re.finditer(r"(?m)^ {0,3}#{1,2}[ \t]+[^\r\n]*", visible))
+    sections = [i for i, h in enumerate(headings) if h[0].strip().casefold() == title.casefold()]
+    if len(sections) > 1:
+        raise ValueError(f"AGENTS.md 含多个 {title} 小节，请先核对")
+    if sections:
+        i = sections[0]
+        heading = headings[i]
+        end = headings[i + 1].start() if i + 1 < len(headings) else len(text)
+        body = text[heading.end():end].strip()
+        if body:
+            link = re.fullmatch(r"\[[^\n\]]+\]\(([^)\n]+)\)", body)
+            if link and Path(unquote(link[1].strip("<>"))) == Path(unquote(values["doc"])):
+                return text
+            raise ValueError(f"AGENTS.md 的 {title} 小节已有其他内容，请核对后保留一个索引链接")
+        return text[:heading.start()] + entry + (newline + text[end:] if end < len(text) else "")
+
+    # Only replace a complete, unedited paragraph from the previous template.
+    old = (f"**[开发流程与分支规范]({values['doc']})**　开始或继续任务前，"
+           "查看 `git status -sb`，保留已有改动。按指南确认任务类型、工作分支、合并目标和验证步骤。")
+    match = re.search(r"^" + re.escape(old) + r"(?=\r?$)", visible, re.M)
+    if match:
+        end = next((h.start() for h in headings if h.start() > match.end()), len(text))
+        if not text[match.end():end].strip():
+            return text[:match.start()] + entry.rstrip("\r\n") + text[match.end():]
+        # Keep subsequent project notes in their original section.
+        text = text[:match.start()] + text[match.end():].lstrip("\r\n")
+
+    separator = ""
+    if text.strip() and not text.endswith(newline * 2):
+        separator = newline if text.endswith(newline) else newline * 2
+    return text + separator + entry
 
 
 def plan(root, args):
@@ -80,18 +109,12 @@ def plan(root, args):
         print(f"保留已有指南 {doc}，分支和远端参数只用于新建指南。")
 
     text = (original or "").removeprefix("\ufeff")
-    if not linked(text, doc):
+    updated = update_entry(text, values)
+    if updated != text:
         if original is not None and index.stat().st_nlink > 1:
             raise ValueError("AGENTS.md 有多个硬链接，请核对目标")
-        newline = "\r\n" if "\r\n" in text else "\n"
-        if not text.strip():
-            prefix = "# 项目约定\n\n"
-        elif text.endswith(newline * 2):
-            prefix = ""
-        else:
-            prefix = "\n" if text.endswith(newline) else "\n\n"
-        entry = prefix + render("agents-entry.md", values)
-        changes.append((index, original, (original or "") + entry.replace("\n", newline)))
+        bom = "\ufeff" if (original or "").startswith("\ufeff") else ""
+        changes.append((index, original, bom + updated))
     return changes
 
 
@@ -123,10 +146,13 @@ def main():
             with path.open("xb") as file:
                 file.write(after.encode("utf-8"))
         else:
-            if read_file(path) != before:
-                raise ValueError(f"文件已变化，请核对 {name}")
-            with path.open("ab") as file:
-                file.write(after[len(before):].encode("utf-8"))
+            with tempfile.TemporaryDirectory(dir=path.parent) as tmp:
+                replacement = Path(tmp) / path.name
+                replacement.write_bytes(after.encode("utf-8"))
+                if read_file(path) != before:
+                    raise ValueError(f"文件已变化，请核对 {name}")
+                replacement.chmod(path.stat().st_mode)
+                replacement.replace(path)
         print(f"已写入 {name}")
 
 
