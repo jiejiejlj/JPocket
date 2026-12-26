@@ -30,6 +30,7 @@ MANIFEST_FILES = VERSION_FILES + MARKETPLACE_FILES
 PACKAGE_INFO = {
     "dev": ("开发工作", "开发中的对话协作、工程设计、项目审核和知识维护。"),
     "daily": ("日常使用", "日常沟通、写作和资料整理等任务。"),
+    "tools": ("实用工具", "为项目定制 Git 分支工作流，生成开发指南和 AGENTS.md 入口。"),
 }
 DEV_SHORTCUTS = ("rule", "chat", "audit", "mgr", "plan")
 # Not named SKILL.md, so installers that scan the repo never mistake it for a skill.
@@ -131,7 +132,7 @@ def _subdirs(folder: Path) -> list[Path]:
 
 
 def skill_dirs(root: Path) -> list[Path]:
-    """Find skill folders under either domain, leaving empty categories unpublished."""
+    """Find skill folders in registered domains, leaving empty categories unpublished."""
     dirs = []
     for domain in PACKAGE_INFO:
         base = root / "skills" / domain
@@ -337,7 +338,7 @@ def new_skill(root: Path, name: str, group: str | None = None) -> Path:
         group = f"dev/{group}"
     parts = group.split("/")
     if parts[0] not in PACKAGE_INFO or not all(NAME_RE.fullmatch(part) for part in parts):
-        raise ValueError("specify --group dev or daily, optionally with subfolders such as dev/plan")
+        raise ValueError(f"specify --group from {', '.join(PACKAGE_INFO)}, optionally with subfolders such as dev/plan")
     parent = root / "skills"
     for part in parts:
         parent = parent / part
@@ -541,7 +542,7 @@ def main(argv: list[str] | None = None, root: Path = REPO_ROOT, targets: list[Pa
     p_validate.add_argument("--no-claude", action="store_true", help="skip `claude plugin validate`")
     p_new = sub.add_parser("new", help="create skills/GROUP/NAME/SKILL.md from the template")
     p_new.add_argument("name")
-    p_new.add_argument("--group", help="directory under skills/, e.g. dev/plan or daily")
+    p_new.add_argument("--group", help=f"directory under skills/ ({', '.join(PACKAGE_INFO)}), e.g. dev/plan")
     sub.add_parser("sync-packages", help="refresh plugin manifests and marketplaces from skills/")
     p_bump = sub.add_parser("bump", help="set the plugin version in every manifest")
     p_bump.add_argument("version")

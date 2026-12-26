@@ -6,7 +6,7 @@ JPocket 是一个适用于 Claude Code、Codex 和其他 Agent Skills 工具的�
 > Install it in Claude Code with `/plugin marketplace add jiejiejlj/JPocket` then `/plugin install jpocket@jpocket`,
 > in Codex with `codex plugin marketplace add jiejiejlj/JPocket` then `codex plugin add jpocket@jpocket`,
 > or in any other Agent Skills tool with `npx skills add jiejiejlj/JPocket`.
-> For development skills only, install `jpocket-dev@jpocket` instead of the full plugin.
+> For a smaller install, choose `jpocket-dev@jpocket` for development skills or `jpocket-tools@jpocket` for utilities.
 
 ## 选择安装范围
 
@@ -14,12 +14,19 @@ JPocket 是一个适用于 Claude Code、Codex 和其他 Agent Skills 工具的�
 | --- | --- |
 | `jpocket@jpocket` | 全部技能，保留 `jpocket:技能名` 的调用方式 |
 | `jpocket-dev@jpocket` | [开发工作](skills/dev/)下的所有技能，包括对话协作、工程规则、项目审核和知识维护 |
+| `jpocket-tools@jpocket` | [实用工具](skills/tools/)，包括 Git 分支工作流模板 |
 
-[日常使用](skills/daily/) 暂时留空，加入首个技能并同步清单后会提供 `jpocket-daily@jpocket`。目前全量包和开发包包含相同的 20 个技能，选一个安装即可。以后想一起获取日常技能，选择全量包。
+全量包已包含开发包和工具包，无需重复安装。[日常使用](skills/daily/) 暂时留空，加入首个技能并同步清单后会提供 `jpocket-daily@jpocket`。
 
 ## 按任务找技能
 
-下面是开发包内的分类。可以按名称前缀搜索，例如 `chat-`。会话交接在全量包中叫 `jpocket:chat-handoff`，在开发包中叫 `jpocket-dev:chat-handoff`。
+### 实用工具
+
+[Git 分支工作流模板](skills/tools/git-workflow-template/SKILL.md) 可为项目生成 `docs/development-workflow.md` 并在 `AGENTS.md` 中添加入口。默认用 `dev` 集成开发、`main` 管理正式版，可定制分支名、远端和文档路径。脚本默认预览，不覆盖已有指南。全量包中调用 `jpocket:git-workflow-template`，工具包中调用 `jpocket-tools:git-workflow-template`。
+
+### 开发工作
+
+可以按名称前缀搜索，例如 `chat-`。会话交接在全量包中叫 `jpocket:chat-handoff`，在开发包中叫 `jpocket-dev:chat-handoff`。
 
 | 开发分类 | 技能 |
 | --- | --- |
@@ -30,7 +37,7 @@ JPocket 是一个适用于 Claude Code、Codex 和其他 Agent Skills 工具的�
 
 ## 安装
 
-每个客户端只需添加一次 JPocket 插件目录。下面的命令安装全量包，只需要开发技能时，将第二条命令中的 `jpocket@jpocket` 换成 `jpocket-dev@jpocket`。
+每个客户端只需添加一次 JPocket 插件目录。下面的命令安装全量包，按需安装时将第二条命令中的 `jpocket@jpocket` 换成 `jpocket-dev@jpocket` 或 `jpocket-tools@jpocket`。
 
 ### Claude Code
 
@@ -89,13 +96,14 @@ JPocket 用 `mgr-` 标识管理类 Skill。可以分别告诉 Agent「为这个�
 
 ## 开发
 
-把整个技能目录放在 `skills/dev/` 或 `skills/daily/` 下，可以按需再分子目录。只有一级目录决定安装包，子目录用于整理文件。例如 `skills/dev/plan/` 已为开发计划预留。加入或移动技能后运行 `sync-packages`，脚本会同步两个客户端的全量清单和插件目录。空目录不会生成安装入口。仓库约定见 [AGENTS.md](AGENTS.md)。
+把整个技能目录放在 `skills/dev/`、`skills/daily/` 或 `skills/tools/` 下，可以按需再分子目录。只有一级目录决定安装包，子目录用于整理文件。例如 `skills/dev/plan/` 已为开发计划预留。加入或移动技能后运行 `sync-packages`，脚本会同步两个客户端的全量清单和插件目录。空目录不会生成安装入口。仓库约定见 [AGENTS.md](AGENTS.md)。
 
 编写或审核 `rule-*` 时，参阅 [Rule 类 Skill 编写指南](docs/rule-skill-guide.md)，了解触发条件、正文格式、授权边界和复测方法。管理类 Skill 的授权边界和复测场景见[管理类 Skill 指南](docs/mgr-skill-guide.md)。
 
 ```
 python3 scripts/jpocket.py new <名字> --group dev/plan  # 在开发计划目录新建技能
 python3 scripts/jpocket.py new <名字> --group daily     # 在日常目录新建技能
+python3 scripts/jpocket.py new <名字> --group tools     # 在工具目录新建技能
 python3 scripts/jpocket.py sync-packages   # 新增、移动、改名或移除 skill 后同步清单
 python3 scripts/jpocket.py validate        # 检查所有 skill 和插件清单
 python3 scripts/jpocket.py bump <版本号>    # 同时修改两个 plugin.json 的版本号

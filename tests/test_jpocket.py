@@ -352,7 +352,8 @@ class PackageTest(TempDirTestCase):
         for path in (self.claude, self.codex):
             self.assertNotIn("jpocket-daily", [e["name"] for e in self.catalog(path)["plugins"]])
 
-        for folder in [daily / "note", daily / "writing/shorten", plan / "break-down"]:
+        tool = self.tmp / "skills/tools/git-workflow-template"
+        for folder in [daily / "note", daily / "writing/shorten", plan / "break-down", tool]:
             folder.mkdir(parents=True)
             (folder / "SKILL.md").write_text(skill_md(folder.name), encoding="utf-8")
         jpocket.sync_packages(self.tmp)
@@ -362,12 +363,16 @@ class PackageTest(TempDirTestCase):
             self.assertEqual(entries["jpocket-daily"]["skills"], ["./note", "./writing/shorten"])
             self.assertIn("./plan/break-down", entries["jpocket-dev"]["skills"])
             self.assertNotIn("./note", entries["jpocket-dev"]["skills"])
-            self.assertEqual(set(entries), {"jpocket", "jpocket-dev", "jpocket-daily"})
-            source = entries["jpocket-daily"]["source"]
-            self.assertEqual(source if path == self.claude else source["path"], "./skills/daily")
+            self.assertEqual(set(entries), {"jpocket", "jpocket-dev", "jpocket-daily", "jpocket-tools"})
+            self.assertEqual(entries["jpocket-tools"]["skills"], ["./git-workflow-template"])
+            self.assertNotIn("./git-workflow-template", entries["jpocket-dev"]["skills"])
+            for group in ("daily", "tools"):
+                source = entries[f"jpocket-{group}"]["source"]
+                self.assertEqual(source if path == self.claude else source["path"], f"./skills/{group}")
         for rel in jpocket.VERSION_FILES:
             paths = self.catalog(self.tmp / rel)["skills"]
-            self.assertEqual(len(paths), 7)
+            self.assertEqual(len(paths), 8)
+            self.assertIn("./skills/tools", paths)
             self.assertIn("./skills/daily/writing", paths)
             self.assertIn("./skills/daily", paths)
             self.assertIn("./skills/dev/plan", paths)
@@ -461,7 +466,7 @@ class NewSkillTest(TempDirTestCase):
                 jpocket.new_skill(self.tmp, "plain", group=group)
 
     def test_new_accepts_domain_or_nested_group_without_escaping(self):
-        for group in ("daily", "daily/writing", "dev/plan"):
+        for group in ("daily", "daily/writing", "dev/plan", "tools"):
             name = group.split("/")[-1] + "-example"
             self.assertEqual(run_main(["new", name, "--group", group], root=self.tmp), 0)
             self.assertTrue((self.tmp / "skills" / group / name / "SKILL.md").is_file())

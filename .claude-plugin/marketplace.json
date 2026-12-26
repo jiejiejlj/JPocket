@@ -39,6 +39,15 @@
         "./rule/rule-redesign-from-first-principles",
         "./rule/rule-subtract-before-you-add"
       ]
+    },
+    {
+      "name": "jpocket-tools",
+      "source": "./skills/tools",
+      "displayName": "JPocket Tools · 实用工具",
+      "description": "为项目定制 Git 分支工作流，生成开发指南和 AGENTS.md 入口。",
+      "skills": [
+        "./git-workflow-template"
+      ]
     }
   ]
 }
