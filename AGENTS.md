@@ -11,6 +11,10 @@ JPocket 是一个 agent skill 合集，同时是 Claude Code 插件、Codex 插�
 - `templates/SKILL.md.tmpl`：新建 skill 的模板。故意不叫 `SKILL.md`，免得安装工具把它当成 skill。
 - `scripts/jpocket.py`：管理脚本，只用 Python 3.9+ 标准库。
 
+## git workflow template
+
+[Git 工作流](docs/git-workflow-template.md)
+
 ## 新增或修改 skill 的流程
 
 1. 运行 `python3 scripts/jpocket.py new <名字> --group <目录>` 从模板生成技能。目录相对于 `skills/`，例如 `dev/plan`、`daily/writing` 或 `tools`。原来的 `--group chat` 等简写仍适用。名称前缀只用于新建时推断默认目录，归属以所在领域为准。
