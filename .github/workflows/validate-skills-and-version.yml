@@ -1,4 +1,4 @@
-name: validate
+name: Skill validation and plugin version checks
 
 on:
   push:
@@ -6,6 +6,7 @@ on:
 
 jobs:
   validate:
+    name: Tests, manifests, and version checks
     # Pinned: ubuntu-latest (26.04) has no Python 3.9 build for setup-python.
     runs-on: ubuntu-24.04
     steps:
@@ -21,7 +22,7 @@ jobs:
         run: python -m unittest discover -s tests/evals -v
       - name: Validate skills and manifests
         run: python scripts/jpocket.py validate --no-claude
-      - name: Version bumped when skills change
+      - name: Check plugin version bump for skill changes
         # Compare PRs with their target commit and pushes with the previous branch tip.
         if: >-
           github.event_name == 'pull_request' ||
