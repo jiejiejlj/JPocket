@@ -55,6 +55,23 @@
       "category": "Productivity"
     },
     {
+      "name": "jpocket-daily",
+      "source": {
+        "source": "local",
+        "path": "./skills/daily"
+      },
+      "displayName": "JPocket Daily · 日常使用",
+      "description": "日常事务处理和个人信息整理。",
+      "skills": [
+        "./topic-handoff"
+      ],
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity"
+    },
+    {
       "name": "jpocket-tools",
       "source": {
         "source": "local",

@@ -6,7 +6,7 @@ JPocket 是一个适用于 Claude Code、Codex 和其他 Agent Skills 工具的�
 > Install it in Claude Code with `/plugin marketplace add jiejiejlj/JPocket` then `/plugin install jpocket@jpocket`,
 > in Codex with `codex plugin marketplace add jiejiejlj/JPocket` then `codex plugin add jpocket@jpocket`,
 > or in any other Agent Skills tool with `npx skills add jiejiejlj/JPocket`.
-> Choose `jpocket-dev@jpocket` for development skills or `jpocket-tools@jpocket` for utilities.
+> Choose `jpocket-dev@jpocket` for development, `jpocket-daily@jpocket` for everyday tasks, or `jpocket-tools@jpocket` for utilities.
 
 ## 选择安装范围
 
@@ -14,11 +14,18 @@ JPocket 是一个适用于 Claude Code、Codex 和其他 Agent Skills 工具的�
 | --- | --- |
 | `jpocket@jpocket` | 全部技能，保留 `jpocket:技能名` 的调用方式 |
 | `jpocket-dev@jpocket` | [开发工作](skills/dev/)下的所有技能，包括对话协作、工程规则、项目审核和知识维护 |
+| `jpocket-daily@jpocket` | [日常使用](skills/daily/)下的所有技能，包括话题交接 |
 | `jpocket-tools@jpocket` | [实用工具](skills/tools/)下的所有技能，包括 Git 工作流模板和 Windows C 盘空间分析与清理 |
 
 已安装全量包时无需再装分包，以免重复加载同一个技能。
 
 ## 按任务找技能
+
+### 日常使用
+
+[话题交接](skills/daily/topic-handoff/SKILL.md) 将当前会话中指定的话题及其相关上下文整理成独立文档，供新会话继续讨论。支持通过自然语言指定话题，生成文档前会与使用者确认交接话题和范围。
+
+全量包中调用 `jpocket:topic-handoff`，日常使用包中调用 `jpocket-daily:topic-handoff`。
 
 ### 实用工具
 
@@ -41,7 +48,7 @@ JPocket 是一个适用于 Claude Code、Codex 和其他 Agent Skills 工具的�
 
 ## 安装
 
-每个客户端只需添加一次 JPocket 插件目录。下面的命令安装全量包。只需要某个分包时，将第二条命令中的 `jpocket@jpocket` 换成 `jpocket-dev@jpocket` 或 `jpocket-tools@jpocket`。
+每个客户端只需添加一次 JPocket 插件目录。下面的命令安装全量包。只需要某个分包时，将第二条命令中的 `jpocket@jpocket` 换成 `jpocket-dev@jpocket`、`jpocket-daily@jpocket` 或 `jpocket-tools@jpocket`。
 
 ### Claude Code
 
