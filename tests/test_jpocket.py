@@ -301,9 +301,10 @@ class PackageTest(TempDirTestCase):
         return json.loads(path.read_text(encoding="utf-8"))
 
     def test_tools_have_a_separate_package_in_both_catalogs(self):
-        folder = self.tmp / "skills/tools/win-c-cleaner"
-        folder.mkdir(parents=True)
-        (folder / "SKILL.md").write_text(skill_md(folder.name), encoding="utf-8")
+        for name in ("git-workflow-template", "win-c-cleaner"):
+            folder = self.tmp / "skills/tools" / name
+            folder.mkdir(parents=True)
+            (folder / "SKILL.md").write_text(skill_md(name), encoding="utf-8")
         (self.tmp / "skills/daily").mkdir()
         jpocket.sync_packages(self.tmp)
         self.assertEqual(jpocket.validate(self.tmp), [])
@@ -315,7 +316,8 @@ class PackageTest(TempDirTestCase):
             tools = plugins["jpocket-tools"]
             source = tools["source"]
             self.assertEqual(source if path == self.claude else source["path"], "./skills/tools")
-            self.assertEqual(tools["skills"], ["./win-c-cleaner"])
+            self.assertEqual(tools["skills"], ["./git-workflow-template", "./win-c-cleaner"])
+            self.assertIn("Git", tools["description"])
             self.assertIn("Windows", tools["description"])
             self.assertNotIn("./win-c-cleaner", plugins["jpocket-dev"]["skills"])
 
@@ -371,7 +373,8 @@ class PackageTest(TempDirTestCase):
         for path in (self.claude, self.codex):
             self.assertNotIn("jpocket-daily", [e["name"] for e in self.catalog(path)["plugins"]])
 
-        for folder in [daily / "note", daily / "writing/shorten", plan / "break-down"]:
+        tool = self.tmp / "skills/tools/git-workflow-template"
+        for folder in [daily / "note", daily / "writing/shorten", plan / "break-down", tool]:
             folder.mkdir(parents=True)
             (folder / "SKILL.md").write_text(skill_md(folder.name), encoding="utf-8")
         jpocket.sync_packages(self.tmp)
@@ -381,12 +384,17 @@ class PackageTest(TempDirTestCase):
             self.assertEqual(entries["jpocket-daily"]["skills"], ["./note", "./writing/shorten"])
             self.assertIn("./plan/break-down", entries["jpocket-dev"]["skills"])
             self.assertNotIn("./note", entries["jpocket-dev"]["skills"])
-            self.assertEqual(set(entries), {"jpocket", "jpocket-dev", "jpocket-daily"})
-            source = entries["jpocket-daily"]["source"]
-            self.assertEqual(source if path == self.claude else source["path"], "./skills/daily")
+            self.assertEqual(set(entries), {"jpocket", "jpocket-dev", "jpocket-daily", "jpocket-tools"})
+            self.assertEqual(entries["jpocket-tools"]["skills"], ["./git-workflow-template"])
+            self.assertEqual(entries["jpocket-tools"]["description"], jpocket.PACKAGE_INFO["tools"][1])
+            self.assertNotIn("./git-workflow-template", entries["jpocket-dev"]["skills"])
+            for group in ("daily", "tools"):
+                source = entries[f"jpocket-{group}"]["source"]
+                self.assertEqual(source if path == self.claude else source["path"], f"./skills/{group}")
         for rel in jpocket.VERSION_FILES:
             paths = self.catalog(self.tmp / rel)["skills"]
-            self.assertEqual(len(paths), 7)
+            self.assertEqual(len(paths), 8)
+            self.assertIn("./skills/tools", paths)
             self.assertIn("./skills/daily/writing", paths)
             self.assertIn("./skills/daily", paths)
             self.assertIn("./skills/dev/plan", paths)

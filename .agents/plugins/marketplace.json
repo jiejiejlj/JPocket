@@ -61,8 +61,9 @@
         "path": "./skills/tools"
       },
       "displayName": "JPocket Tools · 实用工具",
-      "description": "实用工具，包括 Windows C 盘空间分析和清理。",
+      "description": "实用工具，包括 Git 工作流模板和 Windows C 盘空间分析与清理。",
       "skills": [
+        "./git-workflow-template",
         "./win-c-cleaner"
       ],
       "policy": {

@@ -14,13 +14,15 @@ JPocket 是一个适用于 Claude Code、Codex 和其他 Agent Skills 工具的�
 | --- | --- |
 | `jpocket@jpocket` | 全部技能，保留 `jpocket:技能名` 的调用方式 |
 | `jpocket-dev@jpocket` | [开发工作](skills/dev/)下的所有技能，包括对话协作、工程规则、项目审核和知识维护 |
-| `jpocket-tools@jpocket` | [实用工具](skills/tools/)下的所有技能，包括 Windows C 盘空间分析和清理 |
+| `jpocket-tools@jpocket` | [实用工具](skills/tools/)下的所有技能，包括 Git 工作流模板和 Windows C 盘空间分析与清理 |
 
 已安装全量包时无需再装分包，以免重复加载同一个技能。
 
 ## 按任务找技能
 
 ### 实用工具
+
+手动调用 [Git 工作流模板](skills/tools/git-workflow-template/SKILL.md) 时，可指定当前项目内的文档目录，默认使用 `docs/`。例如传入 `guides/`，Agent 会将[模板](skills/tools/git-workflow-template/assets/git-workflow-template.md)复制到 `guides/git-workflow-template.md`，并在根目录的 `AGENTS.md` 中添加链接。全量包中调用 `jpocket:git-workflow-template`，工具包中调用 `jpocket-tools:git-workflow-template`。
 
 [Windows C 盘空间分析和清理](skills/tools/win-c-cleaner/SKILL.md) 可用 `jpocket:win-c-cleaner` 或 `jpocket-tools:win-c-cleaner` 调用。从 0.15.0 起需要 PowerShell 7.0 及以上版本，可用 `pwsh.exe --version` 检查。Appx 模块不可用时会跳过 UWP 应用检查，磁盘分析和缓存清理仍可使用。
 
