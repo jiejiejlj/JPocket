@@ -70,6 +70,13 @@ class TempDirTestCase(unittest.TestCase):
         (d / "SKILL.md").write_text(text, encoding="utf-8")
         return d
 
+    def assert_lf_manifests(self, paths):
+        for rel in paths:
+            with self.subTest(path=rel):
+                data = (self.tmp / rel).read_bytes()
+                self.assertNotIn(b"\r", data)
+                self.assertTrue(data.endswith(b"\n"))
+
 
 class ParseFrontmatterTest(unittest.TestCase):
     def test_parse_frontmatter_block_and_quoted(self):
@@ -300,6 +307,13 @@ class PackageTest(TempDirTestCase):
     def catalog(self, path):
         return json.loads(path.read_text(encoding="utf-8"))
 
+    def test_sync_writes_lf_manifests(self):
+        folder = self.tmp / "skills/tools/example"
+        folder.mkdir(parents=True)
+        (folder / "SKILL.md").write_text(skill_md("example"), encoding="utf-8")
+        jpocket.sync_packages(self.tmp)
+        self.assert_lf_manifests(jpocket.MANIFEST_FILES)
+
     def test_tools_have_a_separate_package_in_both_catalogs(self):
         for name in ("git-workflow-template", "win-c-cleaner"):
             folder = self.tmp / "skills/tools" / name
@@ -478,6 +492,11 @@ class NewSkillTest(TempDirTestCase):
         self.assertEqual(len(errors), 1)
         self.assertIn("TODO", errors[0])
 
+    def test_new_skill_writes_lf_from_crlf_template(self):
+        (self.tmp / jpocket.TEMPLATE).write_bytes(b"# {{name}}\r\n\r\nBody\r\n")
+        path = jpocket.new_skill(self.tmp, "my-skill", group="chat")
+        self.assertEqual(path.read_bytes(), b"# my-skill\n\nBody\n")
+
     def test_explicit_group_wins_and_prefix_remains_a_creation_shortcut(self):
         self.assertEqual(jpocket.new_skill(self.tmp, "chat-test").parent.parent.name, "chat")
         self.assertEqual(jpocket.new_skill(self.tmp, "chat-test2", group="audit").parent.parent.name, "audit")
@@ -523,6 +542,10 @@ class BumpTest(TempDirTestCase):
         self.marketplaces = {
             rel: (self.tmp / rel).read_bytes() for rel in jpocket.MANIFEST_FILES if rel not in jpocket.VERSION_FILES
         }
+
+    def test_bump_writes_lf_manifests(self):
+        jpocket.bump(self.tmp, "0.2.0")
+        self.assert_lf_manifests(jpocket.VERSION_FILES)
 
     def test_bump_updates_both_versions(self):
         jpocket.bump(self.tmp, "0.2.0")

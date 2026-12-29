@@ -48,6 +48,11 @@ _ESCAPES = {"n": "\n", "t": "\t"}
 QUOTE_HINT = 'wrap the whole value in double quotes (write inner " as \\")'
 
 
+def _write_lf(path: Path, text: str) -> None:
+    with path.open("w", encoding="utf-8", newline="\n") as stream:
+        stream.write(text)
+
+
 def _unquote(key: str, value: str, has_more_lines: bool) -> str:
     """Strictly decode a single- or double-quoted scalar that must fit on one line."""
     if has_more_lines:
@@ -291,12 +296,16 @@ def _package_updates(root: Path, dirs: list[Path]) -> tuple[dict, dict, list[str
     return loaded, updates, errors
 
 
+def _write_manifest(path: Path, data: dict) -> None:
+    _write_lf(path, json.dumps(data, indent=2, ensure_ascii=False) + "\n")
+
+
 def sync_packages(root: Path) -> None:
     _, updates, errors = _package_updates(root, skill_dirs(root))
     if errors:
         raise ValueError("\n".join(errors))
     for rel, data in updates.items():
-        (root / rel).write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        _write_manifest(root / rel, data)
 
 
 def check_manifests(root: Path) -> list[str]:
@@ -353,7 +362,7 @@ def new_skill(root: Path, name: str, group: str | None = None) -> Path:
     template = (root / TEMPLATE).read_text(encoding="utf-8")
     skill_dir.mkdir(parents=True)
     path = skill_dir / "SKILL.md"
-    path.write_text(template.replace("{{name}}", name), encoding="utf-8")
+    _write_lf(path, template.replace("{{name}}", name))
     return path
 
 
@@ -373,7 +382,7 @@ def bump(root: Path, version: str) -> None:
         data["version"] = version
         updated[path] = data
     for path, data in updated.items():
-        path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        _write_manifest(path, data)
 
 
 # --- version bump check --------------------------------------------------------
