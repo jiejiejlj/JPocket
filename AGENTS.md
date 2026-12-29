@@ -33,8 +33,8 @@ JPocket 是一个 agent skill 合集，同时是 Claude Code 插件、Codex 插�
    改了其他任何文件都要升，新版本号必须比旧的大（按数字比，0.9.0 → 0.10.0 算变大）。名单在 `scripts/jpocket.py` 的 `NO_BUMP_PATHS`。
    - 新增 skill 或明显的新能力：升中间位，例如 0.1.0 → 0.2.0。
    - 修正措辞、修 bug：升最后一位，例如 0.2.0 → 0.2.1。
-   - `python3 scripts/jpocket.py check-bump`：和 `main` 比，检查有没有忘了升版本（没提交的改动也算）。
-     推送到 `main` 或者开 PR 时，CI 也会跑这项检查。
+   - 日常开发运行 `python3 scripts/jpocket.py check-bump origin/dev`，目标为 `main` 时改用 `origin/main`。检查包含未提交的改动。
+     CI 对 PR 按目标分支检查，推送到 `dev` 或 `main` 时与推送前的版本比较。
 6. 提交。
 
 编写或审核 `rule-*` 时，参阅 [Rule 类 Skill 编写指南](docs/rule-skill-guide.md)，核对触发条件、正文格式、授权边界和复测方法。

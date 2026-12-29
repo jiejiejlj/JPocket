@@ -22,8 +22,11 @@ jobs:
       - name: Validate skills and manifests
         run: python scripts/jpocket.py validate --no-claude
       - name: Version bumped when skills change
-        # Pushes to other branches are skipped: their pull request runs this against main.
-        if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+        # Compare PRs with their target commit and pushes with the previous branch tip.
+        if: >-
+          github.event_name == 'pull_request' ||
+          github.ref == 'refs/heads/dev' ||
+          github.ref == 'refs/heads/main'
         env:
-          BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: python scripts/jpocket.py check-bump "$BASE"

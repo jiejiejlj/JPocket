@@ -102,6 +102,8 @@ JPocket 用 `mgr-` 标识管理类 Skill。可以分别告诉 Agent「为这个�
 
 ## 开发
 
+日常开发从 `dev` 创建任务分支，PR 目标选 `dev`。发布、热修复和回流见 [Git 工作流](docs/git-workflow-template.md)。
+
 开发技能放在 `skills/dev/`，日常技能放在 `skills/daily/`，工具技能放在 `skills/tools/`。一级目录决定安装包，子目录用于整理文件。例如 `skills/dev/plan/` 已为开发计划预留。加入或移动技能后运行 `sync-packages`，脚本会同步两个客户端的全量清单和插件目录。空目录不会生成安装入口。仓库约定见 [AGENTS.md](AGENTS.md)。
 
 编写或审核 `rule-*` 时，参阅 [Rule 类 Skill 编写指南](docs/rule-skill-guide.md)，了解触发条件、正文格式、授权边界和复测方法。管理类 Skill 的授权边界和复测场景见[管理类 Skill 指南](docs/mgr-skill-guide.md)。
@@ -113,7 +115,7 @@ python3 scripts/jpocket.py new <名字> --group tools     # 在工具目录新�
 python3 scripts/jpocket.py sync-packages   # 新增、移动、改名或移除 skill 后同步清单
 python3 scripts/jpocket.py validate        # 检查所有 skill 和插件清单
 python3 scripts/jpocket.py bump <版本号>    # 同时修改两个 plugin.json 的版本号
-python3 scripts/jpocket.py check-bump      # 和 main 比，检查改了 skill 有没有升版本
+python3 scripts/jpocket.py check-bump origin/dev  # PR 目标为 main 时改用 origin/main
 python3 scripts/jpocket.py link            # 把 skill 软链接到 ~/.claude/skills 和 ~/.agents/skills
 python3 scripts/jpocket.py unlink          # 移除这些链接
 ```
