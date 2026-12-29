@@ -14,7 +14,7 @@ JPocket 是一个适用于 Claude Code、Codex 和其他 Agent Skills 工具的�
 | --- | --- |
 | `jpocket@jpocket` | 全部技能，保留 `jpocket:技能名` 的调用方式 |
 | `jpocket-dev@jpocket` | [开发工作](skills/dev/)下的所有技能，包括对话协作、工程规则、项目审核和知识维护 |
-| `jpocket-tools@jpocket` | [实用工具](skills/tools/)，包括 Git 分支工作流模板 |
+| `jpocket-tools@jpocket` | [实用工具](skills/tools/)，包括 Git 工作流模板 |
 
 全量包已包含开发包和工具包，无需重复安装。[日常使用](skills/daily/) 暂时留空，加入首个技能并同步清单后会提供 `jpocket-daily@jpocket`。
 
@@ -22,12 +22,7 @@ JPocket 是一个适用于 Claude Code、Codex 和其他 Agent Skills 工具的�
 
 ### 实用工具
 
-[Git 分支工作流模板](skills/tools/git-workflow-template/SKILL.md) 在 `AGENTS.md` 中添加单一入口，默认指向 `docs/development-workflow.md`。全量包中调用 `jpocket:git-workflow-template`，工具包中调用 `jpocket-tools:git-workflow-template`。
-
-- 默认生成[双分支骨架](skills/tools/git-workflow-template/assets/simple-workflow.md)。日常提交到 `dev`，明确要求更新稳定版时才将验证过的改动快进到 `main`。要增加分支方案，在项目指南的表里加一行即可。
-- 按任务提 PR、单独发版的项目可用 `--workflow pr` 选择[PR 发布流程](skills/tools/git-workflow-template/assets/development-workflow.md)，包含热修复和回流规则。
-
-脚本默认预览，不创建分支，不覆盖已有指南。新建指南时可定制分支名、远端和文档路径，并自动链接已有的贡献指南、验收步骤、更新记录和 PR 模板。
+[Git 工作流模板](skills/tools/git-workflow-template/SKILL.md) 将[双分支模板](skills/tools/git-workflow-template/assets/simple-workflow.md)（默认）或 [PR 模板](skills/tools/git-workflow-template/assets/development-workflow.md) 放入指定项目的 `docs/development-workflow.md`，并在 `AGENTS.md` 中添加入口。全量包中调用 `jpocket:git-workflow-template`，工具包中调用 `jpocket-tools:git-workflow-template`。
 
 ### 开发工作
 

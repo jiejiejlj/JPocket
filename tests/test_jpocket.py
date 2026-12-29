@@ -365,6 +365,7 @@ class PackageTest(TempDirTestCase):
             self.assertNotIn("./note", entries["jpocket-dev"]["skills"])
             self.assertEqual(set(entries), {"jpocket", "jpocket-dev", "jpocket-daily", "jpocket-tools"})
             self.assertEqual(entries["jpocket-tools"]["skills"], ["./git-workflow-template"])
+            self.assertEqual(entries["jpocket-tools"]["description"], jpocket.PACKAGE_INFO["tools"][1])
             self.assertNotIn("./git-workflow-template", entries["jpocket-dev"]["skills"])
             for group in ("daily", "tools"):
                 source = entries[f"jpocket-{group}"]["source"]

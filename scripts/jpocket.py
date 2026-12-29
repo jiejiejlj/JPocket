@@ -30,7 +30,7 @@ MANIFEST_FILES = VERSION_FILES + MARKETPLACE_FILES
 PACKAGE_INFO = {
     "dev": ("开发工作", "开发中的对话协作、工程设计、项目审核和知识维护。"),
     "daily": ("日常使用", "日常沟通、写作和资料整理等任务。"),
-    "tools": ("实用工具", "为项目定制 Git 分支工作流，生成开发指南和 AGENTS.md 入口。"),
+    "tools": ("实用工具", "为指定项目添加 Git 工作流模板和 AGENTS.md 入口。"),
 }
 DEV_SHORTCUTS = ("rule", "chat", "audit", "mgr", "plan")
 # Not named SKILL.md, so installers that scan the repo never mistake it for a skill.
