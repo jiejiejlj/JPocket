@@ -41,6 +41,15 @@
       ]
     },
     {
+      "name": "jpocket-daily",
+      "source": "./skills/daily",
+      "displayName": "JPocket Daily · 日常使用",
+      "description": "日常事务处理和个人信息整理。",
+      "skills": [
+        "./topic-handoff"
+      ]
+    },
+    {
       "name": "jpocket-tools",
       "source": "./skills/tools",
       "displayName": "JPocket Tools · 实用工具",
