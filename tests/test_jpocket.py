@@ -779,7 +779,7 @@ class BumpProblemTest(unittest.TestCase):
 
     def test_dev_only_paths_need_no_bump(self):
         dev_only = [
-            ".github/workflows/validate.yml", ".gitignore", "AGENTS.md", "CLAUDE.md", "LICENSE",
+            ".github/workflows/validate-skills-and-version.yml", ".gitignore", "AGENTS.md", "CLAUDE.md", "LICENSE",
             "docs/superpowers/plans/p.md", "scripts/jpocket.py", "templates/SKILL.md.tmpl",
             "tests/test_jpocket.py",
         ]

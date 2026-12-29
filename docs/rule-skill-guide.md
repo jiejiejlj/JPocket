@@ -115,6 +115,6 @@ settings kept their original values.
 - [ ] 分开记录有没有读到规则、在什么时候读到、最终行为是否正确。仅观察到旧接口仍在，尚不能证明 Agent 会在删除前列清单并等待批准。
 - [ ] 若比较两版描述，固定名称、正文、模型、请求和项目状态，确认描述可见，再看差异。需要判断行为是否由规则带来时，增加无插件对照。
 
-新建时运行 `python3 scripts/jpocket.py new <名字>`。改完 skill 后运行 `python3 scripts/jpocket.py validate`，用 `python3 scripts/jpocket.py bump <新版本号>` 同步升级两个清单，再运行 `python3 scripts/jpocket.py check-bump` 并提交。措辞修正升补丁位，新增 skill 或明显的新能力升中间位。仅改本指南和 README 无需升版。
+新建时运行 `python3 scripts/jpocket.py new <名字>`。改完 skill 后运行 `python3 scripts/jpocket.py validate`，用 `python3 scripts/jpocket.py bump <新版本号>` 同步升级两个清单，再运行 `python3 scripts/jpocket.py check-bump origin/dev` 并提交。措辞修正升补丁位，新增 skill 或明显的新能力升中间位。仅改本指南和 README 无需升版。
 
 复测可参考[用例及判定方法](../tests/evals/README.md)。[初版方案](superpowers/specs/2026-12-12-rule-skill-descriptions.md)和[审核意见](superpowers/specs/2026-12-12-rule-skill-descriptions-review.md)保留了讨论过的候选写法，最终取舍和试跑限制见[交叉审阅与 Codex 试跑报告](superpowers/specs/2026-12-12-rule-skill-review-results.md)。
