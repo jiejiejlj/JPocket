@@ -12,15 +12,15 @@ from urllib.parse import unquote
 ASSETS = Path(__file__).resolve().parents[1] / "assets"
 WORKFLOWS = {"simple": "simple-workflow.md", "pr": "development-workflow.md"}
 PROJECT_DOCS = {
-    "contributing": ("CONTRIBUTING.md", "贡献指南", "项目约定"),
-    "testing": ("TESTING.md", "验收步骤", "验收要求"),
-    "changelog": ("CHANGELOG.md", "更新记录", "更新说明"),
-    "pr_template": (".github/pull_request_template.md", "PR 模板", "项目要求"),
+    "CONTRIBUTING.md": "贡献指南",
+    "TESTING.md": "验收步骤",
+    "CHANGELOG.md": "更新记录",
+    ".github/pull_request_template.md": "PR 模板",
 }
 
 
 def ref_name(value):
-    # Names are interpolated into unquoted shell examples.
+    # Branch and remote names appear in Markdown code spans.
     for part in value.split("/"):
         if (not re.fullmatch(r"\w[\w.-]*", part) or ".." in part
                 or part.endswith((".", ".lock")) or part == "HEAD"):
@@ -50,14 +50,12 @@ def read_file(path):
 
 def project_links(root, guide):
     """Link from the guide to existing project files, including for a nested --doc."""
-    links = {}
-    for key, (name, label, fallback) in PROJECT_DOCS.items():
+    links = []
+    for name, label in PROJECT_DOCS.items():
         path = root / name
         if path != guide and path.is_file() and path.resolve() == path:
             relative = Path(os.path.relpath(path, guide.parent)).as_posix()
-            links[key] = f"[{label}]({relative})"
-        else:
-            links[key] = fallback
+            links.append(f"[{label}]({relative})")
     return links
 
 
@@ -119,12 +117,16 @@ def plan(root, args):
     existing = read_file(guide)
     original = read_file(index)
     doc = guide.relative_to(root)
-    values = dict(dev=args.dev, main=args.main, remote=args.remote,
-                  doc=doc.as_posix().replace(" ", "%20"))
+    values = dict(dev=args.dev, main=args.main, doc=doc.as_posix().replace(" ", "%20"))
     changes = []
     if existing is None:
-        values.update(project_links(root, guide))
-        changes.append((guide, None, render(WORKFLOWS[args.workflow], values)))
+        content = render(WORKFLOWS[args.workflow], values)
+        references = project_links(root, guide)
+        if args.remote != "origin":
+            references.insert(0, f"上游 `{args.remote}`")
+        if references:
+            content += "\n" + " · ".join(references) + "\n"
+        changes.append((guide, None, content))
     elif not existing.lstrip("\ufeff").strip():
         raise ValueError(f"已有指南为空，请先核对内容 {doc}")
     else:
