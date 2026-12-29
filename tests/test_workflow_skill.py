@@ -70,13 +70,19 @@ class WorkflowSkillTests(unittest.TestCase):
         _, definitions, workflow = re.split(r"^### .+$", branch, flags=re.M)
         self.assertIn("`upstream`", intro)
         self.assertRegex(intro, r"(?:推荐|建议).*PR")
+        self.assertIn("commit message", intro.lower())
         self.assertIn("`next`", definitions)
         self.assertIn("`stable`", definitions)
         self.assertIn("`next` → `release/<版本>` → `stable`", workflow)
         self.assertIn("`stable` → `hotfix/<版本>` → `stable`", workflow)
-        self.assertIn("`stable` → `next`", workflow)
+        rows = [line for line in workflow.splitlines() if line.strip()]
+        self.assertTrue(all(line.startswith("|") for line in rows))
+        sync, = [row for row in rows if "`stable` → `next`" in row]
+        self.assertIn("`stable`", sync.split("|")[1])
+        self.assertIn("fast-forward", sync.lower())
         self.assertNotIn("chore/sync-release", workflow)
         self.assertIn("`stable`", tags)
+        self.assertIn("commit", tags.lower())
         self.assert_guide_is_self_contained(text)
         edited = self.guide.read_bytes() + b"\n## Project rules\n"
         self.guide.write_bytes(edited)

@@ -1,7 +1,7 @@
 # Git 工作流
 
-- 推荐通过 PR 提交改动，具体流程以项目现有约定为准。
-- 提交和 PR 标题遵循 Conventional Commits。
+- 推荐通过 PR 合入改动，具体流程以项目现有约定为准。
+- 按 Conventional Commits 格式编写 commit message 和 PR 标题。
 
 ## Branch
 
@@ -20,13 +20,11 @@
 
 | 任务 | 分支路径 | 建议合并方式 |
 | --- | --- | --- |
-| 日常修改（默认） | `{{dev}}` → `<类型>/<主题>` → `{{dev}}` | 压缩合并 |
-| 正式发布 | `{{dev}}` → `release/<版本>` → `{{main}}` | 保留合并提交 |
-| 紧急修复已发布版本 | `{{main}}` → `hotfix/<版本>` → `{{main}}` | 压缩合并 |
-| 发布或热修复后回流 | `{{main}}` → `{{dev}}` | 优先快进，分支已分叉时保留合并提交 |
-
-回流是将 `{{main}}` 上独有的改动同步到 `{{dev}}`，避免下一版遗漏修复。
+| 日常开发 | `{{dev}}` → `<类型>/<主题>` → `{{dev}}` | Squash and merge |
+| 正式发布 | `{{dev}}` → `release/<版本>` → `{{main}}` | Create a merge commit |
+| 紧急修复 | `{{main}}` → `hotfix/<版本>` → `{{main}}` | Squash and merge |
+| 改动回流（`{{main}}` 存在独有改动时） | `{{main}}` → `{{dev}}` | 优先使用 fast-forward |
 
 ## Tag
 
-仅对已验收的 `{{main}}` 提交打新标签。打标签和发布需单独授权。
+新 tag 只能指向 `{{main}}` 上已验收的 commit。创建 tag 和发布需分别授权。
