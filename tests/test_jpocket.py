@@ -300,6 +300,27 @@ class PackageTest(TempDirTestCase):
     def catalog(self, path):
         return json.loads(path.read_text(encoding="utf-8"))
 
+    def test_tools_have_a_separate_package_in_both_catalogs(self):
+        for name in ("git-workflow-template", "win-c-cleaner"):
+            folder = self.tmp / "skills/tools" / name
+            folder.mkdir(parents=True)
+            (folder / "SKILL.md").write_text(skill_md(name), encoding="utf-8")
+        (self.tmp / "skills/daily").mkdir()
+        jpocket.sync_packages(self.tmp)
+        self.assertEqual(jpocket.validate(self.tmp), [])
+        for rel in jpocket.VERSION_FILES:
+            self.assertIn("./skills/tools", self.catalog(self.tmp / rel)["skills"])
+        for path in (self.claude, self.codex):
+            plugins = {e["name"]: e for e in self.catalog(path)["plugins"]}
+            self.assertEqual(set(plugins), {"jpocket", "jpocket-dev", "jpocket-tools"})
+            tools = plugins["jpocket-tools"]
+            source = tools["source"]
+            self.assertEqual(source if path == self.claude else source["path"], "./skills/tools")
+            self.assertEqual(tools["skills"], ["./git-workflow-template", "./win-c-cleaner"])
+            self.assertIn("Git", tools["description"])
+            self.assertIn("Windows", tools["description"])
+            self.assertNotIn("./win-c-cleaner", plugins["jpocket-dev"]["skills"])
+
     def test_sync_preserves_full_install_and_partitions_skills_in_both_catalogs(self):
         paths = [self.claude, self.codex]
         for path in paths:
@@ -467,7 +488,7 @@ class NewSkillTest(TempDirTestCase):
                 jpocket.new_skill(self.tmp, "plain", group=group)
 
     def test_new_accepts_domain_or_nested_group_without_escaping(self):
-        for group in ("daily", "daily/writing", "dev/plan", "tools"):
+        for group in ("daily", "daily/writing", "dev/plan", "tools", "tools/windows"):
             name = group.split("/")[-1] + "-example"
             self.assertEqual(run_main(["new", name, "--group", group], root=self.tmp), 0)
             self.assertTrue((self.tmp / "skills" / group / name / "SKILL.md").is_file())

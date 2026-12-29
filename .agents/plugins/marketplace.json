@@ -61,9 +61,10 @@
         "path": "./skills/tools"
       },
       "displayName": "JPocket Tools · 实用工具",
-      "description": "为当前项目添加 Git 工作流模板和 AGENTS.md 入口。",
+      "description": "实用工具，包括 Git 工作流模板和 Windows C 盘空间分析与清理。",
       "skills": [
-        "./git-workflow-template"
+        "./git-workflow-template",
+        "./win-c-cleaner"
       ],
       "policy": {
         "installation": "AVAILABLE",

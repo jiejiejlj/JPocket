@@ -4,16 +4,23 @@ JPocket 是一个 agent skill 合集，同时是 Claude Code 插件、Codex 插�
 
 ## 结构
 
-- 技能只维护在 `skills/dev/`（开发工作）、`skills/daily/`（日常使用）和 `skills/tools/`（实用工具）下。领域中可直接放 `<名字>/SKILL.md`，也可加子目录，例如 `skills/dev/chat/chat-handoff/SKILL.md`。技能名在整个仓库内保持唯一，不要把 skill 复制到别处。
+- 维护技能时，开发工作放在 `skills/dev/`，日常使用放在 `skills/daily/`，实用工具放在 `skills/tools/`。领域中可直接放 `<名字>/SKILL.md`，也可加子目录，例如 `skills/dev/chat/chat-handoff/SKILL.md`。技能名在整个仓库内保持唯一，不要把 skill 复制到别处。
 - `.claude-plugin/plugin.json`、`.codex-plugin/plugin.json` 是全量包清单，各写一份版本号。`skills` 数组列出直接包含技能文件夹的目录。根目录的通用 `plugin.json` 会覆盖 Codex 的目录配置，请勿添加。
 - `.claude-plugin/marketplace.json`、`.agents/plugins/marketplace.json`：插件目录，不写版本号。
-  第一项是全量包 `jpocket`。运行 `sync-packages` 后，每个有技能的一级目录对应一个领域包 `jpocket-<目录名>`，子目录不单独发布。领域名称和说明维护在 `scripts/jpocket.py` 的 `PACKAGE_INFO`。
+  第一项是全量包 `jpocket`。运行 `sync-packages` 后，每个有技能的一级目录对应一个领域包（`jpocket-dev`、`jpocket-daily` 或 `jpocket-tools`），空目录和子目录不单独发布。领域名称和说明维护在 `scripts/jpocket.py` 的 `PACKAGE_INFO`。
 - `templates/SKILL.md.tmpl`：新建 skill 的模板。故意不叫 `SKILL.md`，免得安装工具把它当成 skill。
 - `scripts/jpocket.py`：管理脚本，只用 Python 3.9+ 标准库。
 
 ## git workflow template
 
 [Git 工作流](docs/git-workflow-template.md)
+
+## 工具类 skill 的 PowerShell 约定
+
+- `skills/tools/` 下的 PowerShell 脚本统一使用 PowerShell 7.0 及以上版本。每个 `.ps1`（含辅助脚本和对应测试）在开头声明 `#Requires -Version 7.0`，使用 UTF-8 编码。
+- 在 `SKILL.md` 中写明运行环境和外部依赖。运行前检查 `pwsh`（Windows 上为 `pwsh.exe`）及其实际版本，用 `pwsh -NoProfile -File` 执行脚本。找不到可用版本时提示安装或升级并停止，不自动安装依赖。
+- 不维护 Windows PowerShell 5.1 兼容代码，不回退到 `powershell.exe`，不通过兼容层调用旧模块。按需检查原生模块及所需命令。可选功能不可用时说明原因并跳过，缺少执行所需的检查或备份能力时停止该项操作。
+- 使用 PowerShell 7+ 验证正常路径和依赖不可用的情况。涉及删除或系统变更的测试使用隔离数据。
 
 ## 新增或修改 skill 的流程
 
