@@ -2,5 +2,5 @@ policy:
   allow_implicit_invocation: false
 interface:
   display_name: "Git 工作流模板"
-  short_description: "配置 Git 工作流文档和 AGENTS.md 入口，检查分支跟踪关系"
-  default_prompt: "使用 $git-workflow-template 为当前项目配置 Git 工作流文档和 AGENTS.md 入口，并列出尚未完成的初始化步骤。"
+  short_description: "配置 Git 工作流模板，检查核心分支及其跟踪关系"
+  default_prompt: "使用 $git-workflow-template 为当前项目配置 Git 工作流模板。"
