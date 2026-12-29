@@ -41,6 +41,42 @@ class WorkflowSkillTests(unittest.TestCase):
         self.assertEqual(self.agents.read_bytes(), index)
         self.assertEqual(self.guide.read_bytes(), edited)
 
+    def test_simple_workflow_has_two_rules_and_an_inactive_example(self):
+        self.invoke("--apply")
+        text = self.guide.read_text(encoding="utf-8")
+        active = re.sub(r"```.*?```", "", text, flags=re.S)
+        rows = re.findall(r"^\| .+\|$", active, re.M)
+        self.assertEqual(len(rows), 4)  # header, separator and two rules
+        self.assertIn("`dev`", rows[2])
+        self.assertNotIn("`main`", rows[2])
+        self.assertIn("`dev`", rows[3])
+        self.assertIn("`main`", rows[3])
+        self.assertIn("git merge --ff-only dev", text)
+        self.assertNotIn("release/", text)
+        self.assertNotIn("hotfix/", text)
+        example = re.search(r"^\| .*topic/.*\|$", text, re.M)
+        self.assertIsNotNone(example)
+        self.assertNotIn(example[0], active)
+        self.assertEqual(example[0].count("|"), rows[0].count("|"))
+        extended = text.replace(rows[3], rows[3] + "\n" + example[0])
+        self.guide.write_text(extended, encoding="utf-8")
+        self.invoke("--apply")
+        self.assertEqual(self.guide.read_text(encoding="utf-8"), extended)
+
+    def test_pr_workflow_is_available_without_rewriting_custom_rules(self):
+        args = ("--workflow", "pr", "--dev", "next", "--main", "stable", "--remote", "upstream")
+        self.invoke(*args, "--apply")
+        text = self.guide.read_text(encoding="utf-8")
+        self.assertIn("release/1.2.0", text)
+        self.assertIn("hotfix/1.1.1", text)
+        self.assertIn("upstream/next...upstream/stable", text)
+        self.assert_guide_is_self_contained(text)
+        edited = self.guide.read_bytes() + b"\n## Project rules\n"
+        self.guide.write_bytes(edited)
+        self.invoke("--workflow", "simple", "--apply")
+        self.assertEqual(self.guide.read_bytes(), edited)
+        self.assertEqual(self.agents.read_text(encoding="utf-8"), ENTRY)
+
     def test_custom_project(self):
         original = "# 项目约定\r\n\r\n保留此段。\r\n".encode("utf-8-sig")
         self.agents.write_bytes(original)
@@ -52,6 +88,9 @@ class WorkflowSkillTests(unittest.TestCase):
         expected = ENTRY.replace("docs/development-workflow.md", "guides/git.md").replace("\n", "\r\n")
         self.assertEqual(index, original + b"\r\n" + expected.encode())
         text = (self.root / "guides/git.md").read_text(encoding="utf-8")
+        self.assertIn("git merge --ff-only develop", text)
+        self.assertIn("git merge-base --is-ancestor trunk develop", text)
+        self.assertIn("git log --oneline trunk..develop", text)
         commands = re.findall(r"\bgit [^`\r\n]+", text)
         for ref in ("upstream/develop", "upstream/trunk"):
             self.assertTrue(any(ref in cmd for cmd in commands), commands)
@@ -76,7 +115,9 @@ class WorkflowSkillTests(unittest.TestCase):
 
     def test_empty_project_has_no_dangling_guide_links(self):
         self.invoke("--apply")
-        text = self.guide.read_text(encoding="utf-8")
+        self.assert_guide_is_self_contained(self.guide.read_text(encoding="utf-8"))
+
+    def assert_guide_is_self_contained(self, text):
         self.assertNotIn("{{", text)
         self.assertNotRegex(text, r"\]\([^#]")
         headings = {h.lower().replace(" ", "-") for h in re.findall(r"^## (.+)$", text, re.M)}
@@ -152,6 +193,7 @@ class WorkflowSkillTests(unittest.TestCase):
     def test_invalid_arguments_leave_project_untouched(self):
         for args in (("--doc", "../outside.md"), ("--doc", "AGENTS.md"), ("--doc", ".git/guide.md"),
                      ("--dev", "dev;echo"), ("--remote", "-bad"),
+                     ("--workflow", "other"),
                      ("--main", "same", "--dev", "same")):
             with self.subTest(args=args):
                 self.invoke("--apply", *args, success=False)

@@ -10,6 +10,7 @@ from urllib.parse import unquote
 
 
 ASSETS = Path(__file__).resolve().parents[1] / "assets"
+WORKFLOWS = {"simple": "simple-workflow.md", "pr": "development-workflow.md"}
 PROJECT_DOCS = {
     "contributing": ("CONTRIBUTING.md", "贡献指南", "项目约定"),
     "testing": ("TESTING.md", "验收步骤", "验收要求"),
@@ -123,11 +124,11 @@ def plan(root, args):
     changes = []
     if existing is None:
         values.update(project_links(root, guide))
-        changes.append((guide, None, render("development-workflow.md", values)))
+        changes.append((guide, None, render(WORKFLOWS[args.workflow], values)))
     elif not existing.lstrip("\ufeff").strip():
         raise ValueError(f"已有指南为空，请先核对内容 {doc}")
     else:
-        print(f"保留已有指南 {doc}，分支和远端参数只用于新建指南。")
+        print(f"保留已有指南 {doc}，流程、分支和远端参数只用于新建指南。")
 
     text = (original or "").removeprefix("\ufeff")
     updated = update_entry(text, values)
@@ -142,8 +143,10 @@ def plan(root, args):
 def main():
     parser = argparse.ArgumentParser(description="预览 Git 工作流文档和 AGENTS.md 入口的增量改动。")
     parser.add_argument("project", type=Path, help="已有项目根目录")
+    parser.add_argument("--workflow", choices=WORKFLOWS, default="simple",
+                        help="新指南使用双分支骨架（默认 simple）或 PR 发布流程（pr）")
     parser.add_argument("--dev", type=ref_name, default="dev", help="开发分支名")
-    parser.add_argument("--main", type=ref_name, default="main", help="正式分支名")
+    parser.add_argument("--main", type=ref_name, default="main", help="稳定分支名")
     parser.add_argument("--remote", type=ref_name, default="origin", help="上游远端名")
     parser.add_argument("--doc", default="docs/development-workflow.md", help="指南的项目相对路径")
     parser.add_argument("--apply", action="store_true", help="写入缺失内容，保留已有指南")
