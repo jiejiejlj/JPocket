@@ -11,9 +11,9 @@ JPocket 是一个 agent skill 合集，同时是 Claude Code 插件、Codex 插�
 - `templates/SKILL.md.tmpl`：新建 skill 的模板。故意不叫 `SKILL.md`，免得安装工具把它当成 skill。
 - `scripts/jpocket.py`：管理脚本，只用 Python 3.9+ 标准库。
 
-## git workflow template
+## Git Workflow
 
-[Git 工作流](docs/git-workflow-template.md)
+执行 Git 操作前，必须阅读并遵循 [Git 工作流](docs/git-workflow-template.md)。
 
 ## 工具类 skill 的 PowerShell 约定
 
