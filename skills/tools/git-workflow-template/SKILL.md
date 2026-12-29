@@ -1,6 +1,7 @@
 ---
 name: git-workflow-template
-description: 当用户要求接入 Git 工作流模板时，为指定项目添加工作流文档和 AGENTS.md 入口。
+description: 用户主动配置项目中的 Git 工作流。
+disable-model-invocation: true
 ---
 
 # Git 工作流模板
