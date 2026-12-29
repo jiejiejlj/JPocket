@@ -8,11 +8,11 @@ TEMPLATE = "git-workflow-template.md"
 
 
 class WorkflowTemplateTests(unittest.TestCase):
-    def test_manual_invocation_without_arguments(self):
+    def test_manual_invocation_with_optional_directory(self):
         skill = (SKILL / "SKILL.md").read_text(encoding="utf-8")
         frontmatter = skill.split("---", 2)[1]
         self.assertIn("disable-model-invocation: true", frontmatter)
-        self.assertNotIn("argument-hint:", frontmatter)
+        self.assertRegex(frontmatter, r'(?m)^argument-hint: "\[.*docs/.*\]"$')
 
     def test_single_template_supports_custom_branches(self):
         assets = SKILL / "assets"
@@ -26,8 +26,9 @@ class WorkflowTemplateTests(unittest.TestCase):
     def test_inline_entry_links_to_the_installed_template(self):
         skill = (SKILL / "SKILL.md").read_text(encoding="utf-8")
         self.assertIn(f"](assets/{TEMPLATE})", skill)
-        self.assertIn(f"`docs/{TEMPLATE}`", skill)
         entry = skill.split("```md\n", 1)[1].split("```", 1)[0]
         self.assertTrue(entry.startswith("## git workflow template\n"))
         self.assertEqual(entry.count("]("), 1)
-        self.assertIn(f"](docs/{TEMPLATE})", entry)
+        for directory in ("docs/", "guides/team/", "./"):
+            doc = (Path(directory) / TEMPLATE).as_posix()
+            self.assertIn(f"]({doc})", entry.replace("{{doc}}", doc))
