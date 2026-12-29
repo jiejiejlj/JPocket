@@ -1,7 +1,7 @@
 # Git 工作流
 
-- 推荐通过 PR 合入改动，具体流程以项目现有约定为准。
-- 按 Conventional Commits 格式编写 commit message 和 PR 标题。
+- 推荐通过 PR 合入改动。
+- 推荐按 Conventional Commits 格式编写 commit message 和 PR 标题。
 
 ## Branch
 
@@ -20,10 +20,10 @@
 
 | 任务 | 分支路径 | 建议合并方式 |
 | --- | --- | --- |
-| 日常开发 | `{{dev}}` → `<类型>/<主题>` → `{{dev}}` | Squash and merge |
+| 日常开发与修复 | `{{dev}}` → `<类型>/<主题>` → `{{dev}}` | Squash and merge |
 | 正式发布 | `{{dev}}` → `release/<版本>` → `{{main}}` | Create a merge commit |
-| 紧急修复 | `{{main}}` → `hotfix/<版本>` → `{{main}}` | Squash and merge |
-| 改动回流（`{{main}}` 存在独有改动时） | `{{main}}` → `{{dev}}` | 优先使用 fast-forward |
+| 已发布版本的紧急修复 | `{{main}}` → `hotfix/<版本>` → `{{main}}` | Squash and merge |
+| 改动回流（`{{main}}` 存在独有改动时） | `{{main}}` → `{{dev}}` | 优先使用 fast-forward，分叉时使用 merge commit |
 
 ## Tag
 
