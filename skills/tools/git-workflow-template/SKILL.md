@@ -5,7 +5,13 @@ description: 当用户要求接入 Git 工作流模板时，为指定项目添�
 
 # Git 工作流模板
 
-保留项目已有内容，只补齐缺少的文档和入口。
+沿用项目已有的工作流文档和入口，只补齐缺少的部分。
 
-1. 将[双分支模板](assets/simple-workflow.md)或用户指定的 [PR 模板](assets/development-workflow.md)复制到 `docs/development-workflow.md`。将 `{{dev}}` 和 `{{main}}` 替换为项目分支名，默认分别为 `dev` 和 `main`。
-2. 将[入口片段](assets/agents-entry.md)追加到项目根目录的 `AGENTS.md`，用工作流文档的相对路径替换 `{{doc}}`。
+1. 将[模板](assets/git-workflow-template.md)复制到 `docs/git-workflow-template.md`。用项目分支名替换 `{{dev}}` 和 `{{main}}`，默认分别为 `dev` 和 `main`。
+2. 在项目根目录的 `AGENTS.md` 中添加以下入口，链接使用文档的实际相对路径。
+
+```md
+## git workflow template
+
+[Git 工作流索引](docs/git-workflow-template.md)
+```
