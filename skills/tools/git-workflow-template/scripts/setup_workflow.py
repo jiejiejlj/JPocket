@@ -125,7 +125,8 @@ def plan(root, args):
         if args.remote != "origin":
             references.insert(0, f"上游 `{args.remote}`")
         if references:
-            content += "\n" + " · ".join(references) + "\n"
+            intro, heading, sections = content.partition("\n## ")
+            content = intro + "\n" + " · ".join(references) + "\n" + heading + sections
         changes.append((guide, None, content))
     elif not existing.lstrip("\ufeff").strip():
         raise ValueError(f"已有指南为空，请先核对内容 {doc}")
