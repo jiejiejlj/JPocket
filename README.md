@@ -22,7 +22,7 @@ JPocket 是一个适用于 Claude Code、Codex 和其他 Agent Skills 工具的�
 
 ### 实用工具
 
-手动调用 [Git 工作流模板](skills/tools/git-workflow-template/SKILL.md) 时，Agent 将[模板](skills/tools/git-workflow-template/assets/git-workflow-template.md)复制到指定项目的 `docs/git-workflow-template.md`，并在 `AGENTS.md` 中添加入口。全量包中调用 `jpocket:git-workflow-template`，工具包中调用 `jpocket-tools:git-workflow-template`。
+手动调用 [Git 工作流模板](skills/tools/git-workflow-template/SKILL.md) 即可为当前项目添加[工作流文档](skills/tools/git-workflow-template/assets/git-workflow-template.md) `docs/git-workflow-template.md` 和 `AGENTS.md` 入口，无需传入路径。全量包中调用 `jpocket:git-workflow-template`，工具包中调用 `jpocket-tools:git-workflow-template`。
 
 ### 开发工作
 
